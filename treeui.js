@@ -4,7 +4,7 @@ const F = FamilyTree;
 let T = null, L = null, addTo = null, picked = null, pPhoto = null, wantFit = true;
 const per = (id) => T.by.get(id);
 const meId = () => { const id = store.get(k + '.me'); return T && T.by.has(id) ? id : null; };
-const canTree = () => data.admin || (data.book.open && data.book.treeOpen);
+const canTree = () => data.admin || data.fam && (data.book.open && data.book.treeOpen);
 const byName = (a, b) => a.name.localeCompare(b.name);
 let labelsNow = new Map();
 const known = (id) => { const s = labelsNow.get(id); return s && s !== 'you' ? 'your ' + s : s || ''; };
@@ -52,7 +52,7 @@ function drawTree() {
     else if (was.x !== now.x || was.y !== now.y) g.animate([{ transform: `translate(${was.x}px,${was.y}px)` }, { transform: `translate(${now.x}px,${now.y}px)` }], { duration: 700, easing: 'cubic-bezier(.3,.9,.3,1)' });
   }
   box.classList.toggle('grow', !calm && !before.size); box.classList.toggle('fade', !calm && !!before.size);
-  $('tAdd').hidden = !can; $('tExport').hidden = !data.people.length; $('tMany').hidden = !can || !L.pos.size; $('tCal').hidden = !data.people.length; $('tTour').hidden = L.pos.size < 3; $('tFind').hidden = data.people.length < 5;
+  $('tAdd').hidden = !can; $('tExport').hidden = !data.people.length; $('tMany').hidden = !can || !L.pos.size; $('tCal').hidden = !data.people.length || !data.fam; $('tExport').hidden ||= !data.fam; $('tLock').hidden = data.fam; $('tTour').hidden = L.pos.size < 3; $('tFind').hidden = data.people.length < 5;
   $('tMe').textContent = me ? 'You: ' + per(me).name.split(' ')[0] : 'Which one is me?';
   $('tHint').textContent = !data.people.length ? 'Nobody is on the tree yet.' : 'Tap anyone' + (me ? ' to see how they\'re related to you.' : ' to meet their family.');
   $('tHint').hidden = data.people.length > 0 && !!(chosen || tour);
@@ -234,13 +234,14 @@ function showPerson(id) {
     box.append(el('h3', '', 'Add their…'));
     row(btn('Children', () => openAdd('child', id)), btn('Husband, wife or partner', () => openAdd('partner', id)), btn(T.par.get(id).length ? 'Parent' : 'Parents', () => openAdd('parent', id)), btn('Brothers or sisters', () => openAdd('sibling', id)));
   }
+  if (!data.fam) { const u = el('div', 'facts'); u.append(el('p', '', 'Only names show here. Photos, dates and stories are for the family.')); const b = el('button', 'main', 'Unlock'); b.type = 'button'; b.onclick = openLock; u.append(b); box.append(u); }
   box.append(el('h3', '', 'More'));
   row(can && btn('Edit photo, birthday and more', () => openEditPerson(id), 'main'), meId() !== id && btn('This is me', () => { store.set(k + '.me', id); $('person').close(); window.onTree(); toast('Now everyone shows how they\'re related to you.'); }),
-    data.book.open && !can && btn('Suggest a correction', () => openFix(id)),
+    data.book.open && !can && data.fam && btn('Suggest a correction', () => openFix(id)),
     can && data.links.some((l) => (l.a === id || l.b === id) && (l.mine || data.admin)) && btn('Fix a connection', () => openWires(id)),
     data.admin && data.people.length > 1 && btn('Same person as…', () => merge(id)),
     data.admin && btn('Hide who this is', () => hidePerson(id)),
-    can && !own && btn('Ask to take them off', () => askOff(id)),
+    data.book.open && !own && btn('Ask to take them off', () => askOff(id)),
     own && btn('Remove', () => removePerson(id), 'bad'));
   const dlg = $('person'); if (!dlg.open) dlg.show(); dlg.scrollTop = 0; light(id);   // not modal: the tree stays in reach
   if (L.pos.has(id)) frame(way.length ? way : [id], id);
@@ -297,7 +298,7 @@ $('fSend').onclick = async () => {
 const sexOf = () => (document.querySelector('input[name=sex]:checked') || {}).value || '';
 function resetForm(p) {
   $('nName').value = p ? p.name : ''; $('nNick').value = p ? p.nick : ''; $('nMaiden').value = p ? p.maiden : ''; $('nNote').value = p ? p.note : '';
-  $('nPassed').checked = !!(p && p.passed); $('nYz').hidden = !$('nPassed').checked;
+  $('nPassed').checked = !!(p && p.passed); $('nYz').hidden = !$('nPassed').checked; $('nBorn').value = p ? p.born.replace('~', 'about ') : ''; $('nDied').value = p ? p.died.replace('~', 'about ') : '';
   dayIn = dayPick(p ? p.bday : '', 'Birthday'); $('nBday').replaceChildren(dayIn.node); hebIn = hebPick(p ? p.yahrzeit : ''); $('nYzIn').replaceChildren(hebIn.node); annIn = []; $('nAnn').replaceChildren(); $('nAlso').hidden = true;
   document.querySelectorAll('input[name=sex]').forEach((r) => { r.checked = r.value === (p ? p.sex : ''); });
   pPhoto = null; picked = null; drawFace(p && p.photo); $('nErr').textContent = ''; $('nSame').hidden = $('nPicked').hidden = true; $('nNew').hidden = false; $('nHow').replaceChildren();
@@ -310,7 +311,8 @@ function drawFace(u) { $('nFace').hidden = !u; if (u) $('nFace').src = u; $('nPh
 $('nPhoto').onclick = () => $('nFile').click();
 $('nFile').onchange = async () => { const f = $('nFile').files[0]; $('nFile').value = ''; if (!f) return; try { const b = await shrink(f, 700); pPhoto = { blob: b }; drawFace(URL.createObjectURL(b)); $('nErr').textContent = ''; } catch { $('nErr').textContent = 'Couldn\'t open that photo. Try a screenshot of it instead.'; } };
 $('nPhotoDel').onclick = () => { pPhoto = { gone: true }; drawFace(null); };
-const factsNow = () => ({ name: $('nName').value.trim(), nick: $('nNick').value, maiden: $('nMaiden').value, note: $('nNote').value, sex: sexOf(), passed: $('nPassed').checked, bday: dayIn.get(), yahrzeit: $('nPassed').checked ? hebIn.get() : '' });
+const yearNow = (f) => $('nPassed').checked ? $(f).value.trim().replace(/^(c\.?|ca\.?|about|abt\.?|~)\s*(?=\d{4}$)/i, '~') : '';
+const factsNow = () => ({ name: $('nName').value.trim(), nick: $('nNick').value, maiden: $('nMaiden').value, note: $('nNote').value, sex: sexOf(), passed: $('nPassed').checked, born: yearNow('nBorn'), died: yearNow('nDied'), bday: dayIn.get(), yahrzeit: $('nPassed').checked ? hebIn.get() : '' });
 
 function field(label, node) { const d = el('div'); const l = el('label', '', label); node.id = 'h' + $('nHow').children.length; l.htmlFor = node.id; d.append(l, node); $('nHow').append(d); return node; }
 function select(label, opts) { const s = el('select'); opts.forEach(([v, t]) => s.append(new Option(t, v))); return field(label, s); }
@@ -372,6 +374,7 @@ $('nDlg').querySelector('form').onsubmit = async (ev) => {
   ev.preventDefault(); if (busy) return;
   const f = factsNow(), err = (s) => { $('nErr').textContent = s; };
   if (!picked && !f.name) { err('Please add a name.'); $('nName').focus(); return; }
+  if (!picked && [f.born, f.died].some((y) => y && !/^~?\d{4}$/.test(y))) { err('Years need 4 numbers, like 1938 or about 1938.'); $('nMore').open = true; return; }
   if ((!picked && (f.bday === null || f.yahrzeit === null)) || annIn.some(([, x]) => x.get() === null) || (how.day && how.day.get() === null)) { err('A date needs both a month and a day.'); if (!picked) $('nMore').open = true; return; }
   const { rel, id, edit } = addTo, P = picked || addTo.pid, people = picked ? [] : [{ id: P, ...f }], links = [], wire = (kind, type, a, b) => { if (a !== b) links.push({ id: uuid(), kind, type, a, b }); };
   if (rel === 'loose' && picked) { $('nDlg').close(); showPerson(picked); return; }

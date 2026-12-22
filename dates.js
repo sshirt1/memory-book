@@ -1,6 +1,6 @@
 'use strict';
 // 📅 Birthdays, anniversaries and yahrzeits. No page and no network: the page, the server and test/dates.test.js all use this file.
-// person.bday = 'MM-DD' · person.yahrzeit = '<Hebrew month> <day>', like 'Nisan 14' · link.day = 'MM-DD' (anniversary). Years are never kept.
+// person.bday = 'MM-DD' · person.yahrzeit = '<Hebrew month> <day>', like 'Nisan 14' · link.day = 'MM-DD' (anniversary).
 globalThis.FamilyDates = (() => {
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];

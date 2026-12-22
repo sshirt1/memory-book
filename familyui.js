@@ -6,6 +6,7 @@ const say = (n, o) => new Date(n * D.DAY).toLocaleDateString(undefined, { timeZo
 const ICON = {
   birthday: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7zM4 17c2 0 2-1.500 4-1.500s2 1.500 4 1.500 2-1.500 4-1.500 2 1.500 4 1.500M12 12V8M12 5.500V5M2.500 21h19"/></svg>',
   anniversary: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5.500"/><circle cx="15" cy="14" r="5.500"/><path d="M7 5.500 9 8l2-2.500L9 4z"/></svg>',
+  memory: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8.500 2c0 3.500-2.500 6.500-8.500 11z"/></svg>',
   yahrzeit: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8v9H8zM12 3c2.600 2.700 2.900 4 2.200 5.300a2.600 2.600 0 0 1-4.400 0C9.100 7 9.400 5.700 12 3z"/></svg>',
 };
 function datesOf(id) {   // for the person's card
@@ -143,8 +144,8 @@ $('days').querySelector('form').onsubmit = async (ev) => {
 };
 
 // ---- the calendar
-let calOf = '', kinds = new Set();   // whose branch, and which kinds are hidden
-const NAMES = { birthday: 'Birthdays', anniversary: 'Anniversaries', yahrzeit: 'Yahrzeits' };
+let calOf = '', kinds = new Set(['memory']);   // whose branch, and which kinds are hidden
+const NAMES = { birthday: 'Birthdays', anniversary: 'Anniversaries', yahrzeit: 'Yahrzeits', memory: 'In memory' };
 function drawCal() {
   if (calOf && !T.by.has(calOf)) calOf = '';
   const all = D.dates(data.people, data.links, calOf && D.branch(data.links, calOf)), t = today(), list = D.between(all.filter((e) => !kinds.has(e.kind)), t, t + 364);
@@ -167,11 +168,10 @@ function drawCal() {
 $('tCal').onclick = () => { closePerson(); stopTour(); drawCal(); $('cal').showModal(); $('cal').scrollTop = 0; };
 $('cX').onclick = () => $('cal').close(); $('cAdd').onclick = openDays; $('gX').onclick = () => $('get').close();
 $('cGet').onclick = () => {
-  const u = API + '?cal=' + data.book.cal + (calOf ? '&of=' + calOf : ''), web = u.replace('https:', 'webcal:'), name = calOf ? per(calOf).name + '’s family' : data.book.title;
+  const mem = !kinds.has('memory'), u = API + '?cal=' + data.book.cal + (calOf ? '&of=' + calOf : '') + (mem ? '&mem=1' : ''), web = u.replace('https:', 'webcal:'), name = calOf ? per(calOf).name + '’s family' : data.book.title;
   $('gWho').textContent = (calOf ? 'Dates for ' + name + '.' : 'Dates for everyone on the tree.') + ' To change that, close this and tap ' + (calOf ? '“' + name + '”.' : '“Everyone”.');
   $('gApple').href = web; $('gGoogle').href = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(web); $('gOut').href = 'https://outlook.live.com/calendar/0/addfromweb?url=' + encodeURIComponent(u) + '&name=' + encodeURIComponent('Family dates');
-  $('gFile').onclick = () => { give(new Blob([D.ics('Family dates: ' + name, D.dates(data.people, data.links, calOf && D.branch(data.links, calOf)), today())], { type: 'text/calendar' }), 'family-dates.ics'); toast('The file is in your downloads. Open it to add the dates.'); };
+  $('gFile').onclick = () => { give(new Blob([D.ics('Family dates: ' + name, D.dates(data.people, data.links, calOf && D.branch(data.links, calOf)).filter((e) => mem || e.kind !== 'memory'), today())], { type: 'text/calendar' }), 'family-dates.ics'); toast('The file is in your downloads. Open it to add the dates.'); };
   $('gCopy').onclick = async () => { try { await navigator.clipboard.writeText(u); toast('Copied.'); } catch { await ask('The calendar’s address', u, 'Done'); } };
   $('get').showModal();
 };
-if (data) window.onTree();

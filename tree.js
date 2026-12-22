@@ -277,7 +277,7 @@ const FamilyTree = (() => {
 
   // ---- the picture
   const esc = (s) => String(s).replace(/[\u0000-\u001f]/g, ' ').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-  const years = (p) => p.passed && (p.born || p.died) ? (p.born || '?') + ' \u2013 ' + (p.died || '?') : '';
+  const years = (p) => p.passed && (p.born || p.died) ? (p.born || '?').replace('~', 'c. ') + ' \u2013 ' + (p.died || '?').replace('~', 'c. ') : '';
   function wrap(s, max, rows) {
     const out = ['']; for (const w of s.split(/\s+/)) { const l = out[out.length - 1]; if (!l) out[out.length - 1] = w; else if ((l + ' ' + w).length <= max) out[out.length - 1] = l + ' ' + w; else out.push(w); }
     if (out.length > rows) { out.length = rows; out[rows - 1] += '\u2026'; }
@@ -344,7 +344,7 @@ const FamilyTree = (() => {
       if (p.nick) out.push('2 NICK ' + clean(p.nick));
       if (maiden && last) out.push(`1 NAME ${parts.join(' ')} /${last}/`, '2 TYPE married');
       out.push('1 SEX ' + (p.sex === 'f' ? 'F' : p.sex === 'm' ? 'M' : 'U'));
-      if (p.passed) { if (p.born) out.push('1 BIRT', '2 DATE ' + clean(p.born)); if (p.died) out.push('1 DEAT', '2 DATE ' + clean(p.died)); else out.push('1 DEAT Y'); }
+      if (p.passed) { if (p.born) out.push('1 BIRT', '2 DATE ' + clean(p.born).replace('~', 'ABT ')); if (p.died) out.push('1 DEAT', '2 DATE ' + clean(p.died).replace('~', 'ABT ')); else out.push('1 DEAT Y'); }
       if (!p.born && p.bday) out.push('1 BIRT', '2 DATE (' + p.bday.replace(/^(..)-(..)$/, (_, m, d) => +d + ' ' + 'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.substr(m * 3 - 3, 3)) + ')');
       if (p.yahrzeit) out.push('1 NOTE Yahrzeit: ' + clean(p.yahrzeit).replace(/^(.+) (\d+)$/, '$2 $1'));
       if (p.note) out.push('1 NOTE ' + clean(p.note));

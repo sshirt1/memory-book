@@ -10,11 +10,10 @@
 //
 // POST JSON { action: 'list' | 'save' | 'delete' | 'photo_delete' | 'caption' | 'audio_delete' | 'heart' | 'approve' |
 //             'tree_add' | 'person_save' | 'person_delete' | 'person_photo_delete' | 'link_delete' | 'person_hide' | 'dates_save' | 'tree_import' | 'unlock' | 'family_password' | 'family_reset' | 'fix' | 'fix_done' | 'tree_merge' |
-//             'book' | 'alert_test' | 'cover_delete', k, tokens, admin, ... }
+//             'book' | 'cover_delete', k, tokens, admin, ... }
 // GET  ?cal=<the book's calendar key>&of=<person: only their branch>&mem=1 (birthdays and anniversaries of those who passed, too) → the family calendar, for calendar apps
 // POST form  meta = JSON { action: 'photo' | 'audio' | 'cover' | 'person_photo', k, tokens, admin, entry, id }, file = a JPEG or a recording
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { alertOwner } from './push.ts';
 import '../../../dates.js';
 
 const D = (globalThis as any).FamilyDates;
@@ -111,18 +110,6 @@ async function handle(req: Request) {
   // When the owner approves memories first, anything a guest changes waits again
   const waits = book.approve && !admin;
   const recheck = async (id: string) => { if (waits) must(await db.from('memory_entries').update({ approved: false }).eq('id', id)); };
-  const tellTree = (title: string, body: string) => {
-    if (!book.alerts || !book.owner_id || admin) return;
-    (globalThis as any).EdgeRuntime?.waitUntil(alertOwner(db, book.owner_id, { title, body, tag: 'mbtree', url: `../memory-book/#k=${book.key}` }).catch((e) => console.warn('alert', e)));
-  };
-  const tellOwner = (id: string, name: string, body: string, did = 'added') => {
-    if (!book.alerts || !book.owner_id || admin) return;
-    const job = alertOwner(db, book.owner_id, {
-      title: `${name} ${did} a memory`, tag: 'mb' + id, url: `../memory-book/#k=${book.key}`,
-      body: (waits ? 'Waiting for your OK. ' : '') + (body ? (body.length > 120 ? body.slice(0, 117) + '...' : body) : `See it in ${book.title}.`),
-    }).catch((e) => console.warn('alert', e));
-    (globalThis as any).EdgeRuntime?.waitUntil(job);
-  };
 
   // ---- family tree
   const needTree = () => { needOpen(); if (!fam) throw new Stop('tree_locked', 403); if (!book.tree_open && !admin) throw new Stop('tree_closed', 403); };
@@ -184,7 +171,7 @@ async function handle(req: Request) {
         .select('id, author_hash, name, relation, body, created_at, person_id, approved, audio_path, audio_secs, memory_photos(id, path, caption, created_at), memory_hearts(who_hash)')
         .eq('book_id', book.id).order('created_at', { ascending: false }).order('id').range(a, b));
       return {
-        book: { title: book.title, intro: book.intro, open: book.open, approve: book.approve, cover: book.cover_path && url(book.cover_path), treeOpen: book.tree_open, ...(fam && { cal: book.cal_key }), hasPass: !!book.family_pass, ...(admin && { alerts: book.alerts, fam: book.family_key }) },
+        book: { title: book.title, intro: book.intro, open: book.open, approve: book.approve, cover: book.cover_path && url(book.cover_path), treeOpen: book.tree_open, ...(fam && { cal: book.cal_key }), hasPass: !!book.family_pass, ...(admin && { fam: book.family_key }) },
         admin, fam,
         people: people.map((p) => !fam ? { id: p.id, name: p.name, rank: p.rank, maiden: '', nick: '', sex: '', passed: false, born: '', died: '', bday: '', yahrzeit: '', note: '', photo: null, mine: false } : ({ id: p.id, name: p.name, rank: p.rank, maiden: p.maiden, nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, bday: p.bday, yahrzeit: p.yahrzeit, note: p.note, photo: p.photo_path && url(p.photo_path), mine: mine.includes(p.author_hash) })),
         links: links.map((l) => ({ id: l.id, kind: l.kind, type: l.type, a: l.a, b: l.b, day: fam ? l.day : '', mine: fam && mine.includes(l.author_hash) })),
@@ -208,7 +195,6 @@ async function handle(req: Request) {
         await myEntry(m.id);
         must(await db.from('memory_entries').update({ ...row, updated_at: new Date().toISOString() }).eq('id', m.id));
         await recheck(m.id);
-        if (waits && old.approved) tellOwner(m.id, row.name, row.body, 'changed');
         return { ok: true };
       }
       if (m.isNew !== true) throw new Stop('gone', 404);
@@ -221,7 +207,6 @@ async function handle(req: Request) {
       if (total >= MAX.entries || author >= MAX.perAuthor) throw new Stop('full');
       if (minute >= MAX.perMinute) throw new Stop('busy', 429);
       must(await db.from('memory_entries').insert({ id: m.id, book_id: book.id, author_hash: mine[0], approved: !waits, ...row }));
-      tellOwner(m.id, row.name, row.body);
       return { ok: true };
     }
     case 'delete': {
@@ -335,8 +320,6 @@ async function handle(req: Request) {
         const r = await db.from('memory_links').insert(add);
         if (r.error) { if (fresh.length) await db.from('memory_people').delete().in('id', fresh.map((p: any) => p.id)); throw r.error; }
       }
-      // one alert when someone starts adding, not one for every person
-      if (fresh.length && !his.some((h) => Date.now() - Date.parse(h.created_at) < 30 * 60000)) tellTree(`${fresh[0].name} ${fresh.length > 1 ? `and ${fresh.length - 1} more were` : 'was'} added to the family tree`, 'Tap to see the tree in ' + book.title + '.');
       return { ok: true };
     }
     case 'person_save': {   // anyone the owner lets in can fill in details for anyone (memory_undo keeps what was there)
@@ -466,7 +449,6 @@ async function handle(req: Request) {
       if (!body) throw new Stop('bad_request');
       if (await many(db.from('memory_fixes').select('id', { count: 'exact', head: true }).eq('book_id', book.id)) >= MAX.fixes) throw new Stop('busy', 429);
       must(await db.from('memory_fixes').insert({ book_id: book.id, person_id: p.id, who, body }));
-      tellTree(m.remove === true ? `Please take ${p.name} off the tree` : `A correction for ${p.name}`, (who ? who + ': ' : '') + body.slice(0, 120));
       return { ok: true };
     }
     case 'fix_done': {
@@ -498,15 +480,11 @@ async function handle(req: Request) {
       if (gone.photo_path && fill.photo_path !== gone.photo_path) await removeFiles([gone.photo_path]);
       return { ok: true };
     }
-    case 'alert_test': {
-      needAdmin();
-      return { sent: book.owner_id ? await alertOwner(db, book.owner_id, { title: 'Memory book alerts work', body: `You'll hear about new memories in ${book.title}.`, tag: 'mbtest', url: `../memory-book/#k=${book.key}` }) : 0 };
-    }
     case 'book': {
       needAdmin();
       const title = text(m.title, 80);
       if (!title) throw new Stop('no_name');
-      must(await db.from('memory_books').update({ title, intro: text(m.intro, 600), open: m.open !== false, approve: m.approve === true, alerts: m.alerts !== false, ...(typeof m.treeOpen === 'boolean' && { tree_open: m.treeOpen }) }).eq('id', book.id));
+      must(await db.from('memory_books').update({ title, intro: text(m.intro, 600), open: m.open !== false, approve: m.approve === true, ...(typeof m.treeOpen === 'boolean' && { tree_open: m.treeOpen }) }).eq('id', book.id));
       return { ok: true };
     }
     case 'cover':

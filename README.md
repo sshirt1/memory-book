@@ -1,6 +1,6 @@
 # Memory book
 
-A private guest book opened by a QR code. People add memories and photos from their phones, without an account, and can change only their own. The owner can change anything, set the main photo, close the book, and approve memories first, get phone alerts, print the QR code sign or the whole book, and download a full backup.
+A private guest book opened by a QR code. People add memories and photos from their phones, without an account, and can change only their own. The owner can change anything, set the main photo, close the book, and approve memories first, print the QR code sign or the whole book, and download a full backup.
 
 - `index.html` is the whole page (no build step), served by GitHub Pages from `main`. `qrcode.js` is [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
 - When `dates.js`, `tree.js`, `treeui.js`, `familyui.js`, `gedcom.js` or `ownerui.js` changes, raise the `?v=` number on all of them in `index.html`, so phones do not mix old and new files.
@@ -11,7 +11,7 @@ A private guest book opened by a QR code. People add memories and photos from th
 - Part of the tree: `partui.js` shows, saves, prints or shares only some people (`&see=` in a link). It never changes the tree. It also has the screen that puts brothers and sisters in age order (`rank`, oldest on the left; without one, birth years decide when all are known).
 - Undoing mistakes: `memory_undo` has each old version of a person or connection, and `memory_snapshots` a copy of everything each night, both for 30 days. Photo and voice files aren't copied.
 - `supabase/memory_book.sql` makes the tables. They can't be reached with the public key.
-- `supabase/functions/memory-book` does all the reading and writing and checks the keys (deployed with Verify JWT off). The deployed function is one line that imports a pinned commit of this file, so after changing it, deploy again with the new commit id. Alerts go to the devices in `jg_push_subs` for the book's `owner_id`.
+- `supabase/functions/memory-book` does all the reading and writing and checks the keys (deployed with Verify JWT off). The deployed function is one line that imports a pinned commit of this file, so after changing it, deploy again with the new commit id. It sends no notifications, on purpose: nobody's phone should hear about changes here.
 
 **Never put a book's names, book key or owner key in this repo.** They live only in the database.
 **Don't rename this repo:** printed QR codes point at its address.

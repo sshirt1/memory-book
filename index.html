@@ -257,9 +257,7 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
   <label for="bIntro">Words under the title</label><textarea id="bIntro" maxlength="600" style="min-height:120px"></textarea>
   <label class="check"><input type="checkbox" id="bOpen"> People can add and change memories</label>
   <label class="check"><input type="checkbox" id="bApprove"> I approve memories before others see them (not the family tree)</label>
-  <label class="check"><input type="checkbox" id="bAlerts"> Alert my phone when someone adds one</label>
   <label class="check"><input type="checkbox" id="bTree"> Guests can add people to the family tree</label>
-  <button type="button" id="alertTest">Send me a test alert</button>
   <label>Main photo</label>
   <input type="file" id="coverFile" accept="image/*" hidden>
   <div class="row" style="margin-top:0"><button type="button" id="coverPick">Choose a photo</button><button type="button" class="bad" id="coverDel">Remove photo</button></div>
@@ -767,13 +765,13 @@ $('keep').onclick = () => share(link('&me=' + tokens.join('.')), 'My private lin
 $('copyGuest').onclick = () => share(link(), data.book.title, 'Guest link copied.');
 $('editBook').onclick = () => {
   $('bTitle').value = data.book.title; $('bIntro').value = data.book.intro; $('bOpen').checked = data.book.open;
-  $('bApprove').checked = data.book.approve; $('bAlerts').checked = data.book.alerts; $('bTree').checked = data.book.treeOpen;
+  $('bApprove').checked = data.book.approve; $('bTree').checked = data.book.treeOpen;
   $('coverDel').hidden = !data.book.cover; $('bookErr').textContent = ''; $('bookDlg').showModal();
 };
 $('bCancel').onclick = () => $('bookDlg').close();
 $('bookDlg').querySelector('form').onsubmit = async (ev) => {
   ev.preventDefault(); $('bSave').disabled = true; $('bookErr').textContent = '';
-  try { await call({ action: 'book', title: $('bTitle').value, intro: $('bIntro').value, open: $('bOpen').checked, approve: $('bApprove').checked, alerts: $('bAlerts').checked, treeOpen: $('bTree').checked }); $('bookDlg').close(); toast('Saved.'); await load(true); } catch (e) { $('bookErr').textContent = e.message; }
+  try { await call({ action: 'book', title: $('bTitle').value, intro: $('bIntro').value, open: $('bOpen').checked, approve: $('bApprove').checked, treeOpen: $('bTree').checked }); $('bookDlg').close(); toast('Saved.'); await load(true); } catch (e) { $('bookErr').textContent = e.message; }
   $('bSave').disabled = false;
 };
 $('coverPick').onclick = () => $('coverFile').click();
@@ -788,12 +786,6 @@ $('coverDel').onclick = async () => {
   if (!await ask('Remove the main photo?', 'It will be taken off the top of the book.', 'Remove it')) return;
   try { await call({ action: 'cover_delete' }); await load(true); $('coverDel').hidden = true; toast('Removed.'); } catch (e) { $('bookErr').textContent = e.message; }
 };
-$('alertTest').onclick = async () => {
-  $('alertTest').disabled = true; $('bookErr').textContent = '';
-  try { const { sent } = await call({ action: 'alert_test' }); if (sent) toast('Sent to ' + (sent === 1 ? '1 device.' : sent + ' devices.')); else $('bookErr').textContent = 'No device got it. Turn notifications on in James Games first, on the phone you want alerts on.'; } catch (e) { $('bookErr').textContent = e.message; }
-  $('alertTest').disabled = false;
-};
-
 // ---- full backup: one .zip with a page that opens without internet, plus every photo and recording
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? n >>> 1 ^ 0xedb88320 : n >>> 1; return n >>> 0; });
 const crc32 = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; };

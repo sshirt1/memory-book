@@ -50,10 +50,8 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('memory-book', 'memory-book', true, 3145728, array['image/jpeg'])
 on conflict (id) do nothing;
 
--- ---- added later (safe to run again): captions, voice recordings, hearts, approval, alerts
+-- ---- added later (safe to run again): captions, voice recordings, hearts, approval
 alter table public.memory_books add column if not exists approve boolean not null default false;   -- true: new and changed memories wait for the owner
-alter table public.memory_books add column if not exists alerts boolean not null default true;     -- phone alerts to the owner
-alter table public.memory_books add column if not exists owner_id uuid;                            -- whose devices in jg_push_subs get the alerts
 alter table public.memory_entries add column if not exists approved boolean not null default true;
 alter table public.memory_entries add column if not exists audio_path text;
 alter table public.memory_entries add column if not exists audio_secs int not null default 0;
@@ -188,3 +186,6 @@ grant execute on function public.memory_snapshot() to service_role;
 -- years: only for people who have passed away, '~1881' means about 1881
 alter table public.memory_people drop constraint if exists memory_people_born_check, drop constraint if exists memory_people_died_check;
 alter table public.memory_people add constraint memory_people_born_check check (born ~ '^(~?[0-9]{4})?$'), add constraint memory_people_died_check check (died ~ '^(~?[0-9]{4})?$');
+
+-- phone alerts used another site's accounts, so they were taken out
+alter table public.memory_books drop column if not exists alerts, drop column if not exists owner_id;

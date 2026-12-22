@@ -188,4 +188,4 @@ alter table public.memory_people drop constraint if exists memory_people_born_ch
 alter table public.memory_people add constraint memory_people_born_check check (born ~ '^(~?[0-9]{4})?$'), add constraint memory_people_died_check check (died ~ '^(~?[0-9]{4})?$');
 
 -- phone alerts used another site's accounts, so they were taken out
-alter table public.memory_books drop column if not exists alerts, drop column if not exists owner_id;
+alter table public.memory_books drop column if exists alerts, drop column if exists owner_id;

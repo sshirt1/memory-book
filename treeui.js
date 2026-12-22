@@ -8,7 +8,7 @@ const canTree = () => data.admin || (data.book.open && data.book.treeOpen);
 const byName = (a, b) => a.name.localeCompare(b.name);
 let labelsNow = new Map();
 const known = (id) => { const s = labelsNow.get(id); return s && s !== 'you' ? 'your ' + s : s || ''; };
-// "Linda Rich, child of Sonny Rich": tells two people with the same name apart
+// "child of ..." or "with ...": tells two people with the same name apart
 function hint(id) {
   const ps = T.par.get(id), ms = T.mates.get(id), ks = T.kids.get(id), n = (x) => per(x.id).name;
   return ps.length ? 'child of ' + ps.slice(0, 2).map(n).join(' and ') : ms.length ? 'with ' + n(ms[0]) : ks.length ? 'parent of ' + n(ks[0]) : 'not connected yet';

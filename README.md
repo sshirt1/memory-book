@@ -3,8 +3,10 @@
 A private guest book opened by a QR code. People add memories and photos from their phones, without an account, and can change only their own. The owner can change anything, set the main photo, close the book, and approve memories first, get phone alerts, print the QR code sign or the whole book, and download a full backup.
 
 - `index.html` is the whole page (no build step), served by GitHub Pages from `main`. `qrcode.js` is [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
-- When `tree.js` or `treeui.js` changes, raise the `?v=` number on both in `index.html`, so phones do not mix old and new files.
-- Family tree: `tree.js` works out who is related to whom, draws the tree and writes the GEDCOM file (check it with `node test/tree.test.js`); `treeui.js` is the screen. Only parents, children and partners are stored. Years are kept only for people who have passed away.
+- When `dates.js`, `tree.js`, `treeui.js` or `familyui.js` changes, raise the `?v=` number on all of them in `index.html`, so phones do not mix old and new files.
+- Family tree: `tree.js` works out who is related to whom, draws the tree and writes the GEDCOM file (check it with `node test/tree.test.js`); `treeui.js` is the screen. Only parents, children and partners are stored. No years are kept. Anyone who can open the tree can add people and fill in anyone's details; removing people or connections is for whoever added them, or the owner.
+- Dates: `dates.js` holds birthdays, anniversaries and yahrzeits, with its own Hebrew calendar (`node test/dates.test.js`). The page and the server both use it. `familyui.js` has the calendar and the screens for adding many people or dates. Calendar apps read `?cal=<cal_key>` from the server function.
+- Undoing mistakes: `memory_undo` has each old version of a person or connection, and `memory_snapshots` a copy of everything each night, both for 30 days. Photo and voice files aren't copied.
 - `supabase/memory_book.sql` makes the tables. They can't be reached with the public key.
 - `supabase/functions/memory-book` does all the reading and writing and checks the keys (deployed with Verify JWT off). The deployed function is one line that imports a pinned commit of this file, so after changing it, deploy again with the new commit id. Alerts go to the devices in `jg_push_subs` for the book's `owner_id`.
 

@@ -310,6 +310,7 @@ const FamilyTree = (() => {
       s += photo ? `<circle cx="75" cy="${CY}" r="${R - 4}" fill="#fff"/><clipPath id="${c}${n}"><circle cx="75" cy="${CY}" r="${R - 6}"/></clipPath><image href="${esc(photo)}" x="${75 - R + 6}" y="${CY - R + 6}" width="${R * 2 - 12}" height="${R * 2 - 12}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c}${n})"/>`
         : `<circle cx="75" cy="${CY}" r="${R - 5}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/><text x="75" y="${CY + 10}" font-size="28" font-weight="700" fill="#fff">${esc(p.name.split(/\s+/).filter(Boolean).map((x) => [...x][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase())}</text>`;
       if (mem) s += `<g class="mem" transform="translate(107 14)"><circle r="15" fill="#fff"/><path d="M-9-7h18v12H1l-5 5V5h-5z" fill="${color}"/></g>`;
+      if (p.passed) s += `<g class="candle" transform="translate(43 72)"><circle r="14" fill="#fff"/><path d="M-3.5 0h7v9h-7z" fill="#e9dcc0"/><path d="M0-10c3.5 3.6 4 5.200 3 7.100a3.400 3.400 0 0 1-6 0c-1-1.900-.5-3.500 3-7.100z" fill="#e58a1f"/></g>`;   // a candle for those who have passed away
       s += `<g paint-order="stroke" stroke="${o.live ? '#f1f6f5' : '#fff'}" stroke-width="5" stroke-linejoin="round">`;
       rows.forEach((t, i) => { s += `<text x="75" y="${108 + i * 18}" font-size="16" font-weight="700" fill="#21363a">${esc(t)}</text>`; });
       let y = 108 + rows.length * 18;
@@ -344,6 +345,8 @@ const FamilyTree = (() => {
       if (maiden && last) out.push(`1 NAME ${parts.join(' ')} /${last}/`, '2 TYPE married');
       out.push('1 SEX ' + (p.sex === 'f' ? 'F' : p.sex === 'm' ? 'M' : 'U'));
       if (p.passed) { if (p.born) out.push('1 BIRT', '2 DATE ' + clean(p.born)); if (p.died) out.push('1 DEAT', '2 DATE ' + clean(p.died)); else out.push('1 DEAT Y'); }
+      if (!p.born && p.bday) out.push('1 BIRT', '2 DATE (' + p.bday.replace(/^(..)-(..)$/, (_, m, d) => +d + ' ' + 'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.substr(m * 3 - 3, 3)) + ')');
+      if (p.yahrzeit) out.push('1 NOTE Yahrzeit: ' + clean(p.yahrzeit).replace(/^(.+) (\d+)$/, '$2 $1'));
       if (p.note) out.push('1 NOTE ' + clean(p.note));
       for (const f of fam.values()) { if (f.ids.includes(id)) out.push('1 FAMS ' + f.no); for (const k of f.kids) if (k.id === id) { out.push('1 FAMC ' + f.no); if (k.t === 'step') out.push('2 NOTE Step-parent'); else out.push('2 PEDI ' + k.t); } }
     }

@@ -20,7 +20,6 @@ main { max-width:680px; margin:0 auto; padding:0 16px 120px; }
 header { text-align:center; padding:36px 0 8px; }
 #cover { width:100%; max-height:460px; object-fit:contain; border-radius:6px; margin:0 0 24px; }
 h1 { font:600 clamp(34px,9vw,54px)/1.12 var(--serif); margin:0; text-wrap:balance; }
-h1::after { content:""; display:block; width:64px; height:4px; border-radius:2px; background:var(--sun); margin:20px auto 0; }
 #intro { font:20px/1.55 var(--serif); color:var(--soft); margin:20px auto 0; max-width:32em; white-space:pre-line; overflow-wrap:anywhere; }
 button, .btn { font:600 18px/1.2 system-ui,-apple-system,sans-serif; min-height:52px; padding:12px 22px; border-radius:10px; border:2px solid var(--deep);
   background:var(--page); color:var(--deep); cursor:pointer; }
@@ -123,6 +122,33 @@ h3 { font-size:17px; margin:20px 0 8px; }
 .radios { display:flex; flex-wrap:wrap; gap:4px 18px; } .radios label { margin:0; font-weight:400; display:flex; gap:8px; align-items:center; min-height:46px; } .radios input { width:24px; height:24px; }
 .fix { border-top:1px solid var(--line); padding:12px 0; } .fix p { margin:4px 0 8px !important; overflow-wrap:anywhere; }
 #treeSheet { display:none; }
+/* dates, many at once, the calendar */
+.ic { width:22px; height:22px; vertical-align:-5px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.x { position:sticky; top:12px; float:right; z-index:2; width:48px; min-height:48px; padding:0; border:0; border-radius:24px; background:var(--bg); font-size:24px; margin:12px 12px 0 0; }
+.day { display:flex; gap:8px; } .day select { flex:1 1 0; min-width:0; } .day select + select { flex:0 0 96px; } .conv { margin-top:4px; } .conv summary { font-weight:400; font-size:16px; color:var(--deep); text-decoration:underline; text-underline-offset:3px; }
+input[type=date] { width:100%; font:18px/1.4 system-ui,-apple-system,sans-serif; color:inherit; background:#fff; border:2px solid var(--line); border-radius:8px; padding:10px 12px; min-height:52px; }
+.facts { margin:14px 0 0; padding:12px 14px; border-radius:12px; background:#fff6e0; } .facts p { margin:3px 0; overflow-wrap:anywhere; } .facts .ic { color:#93610f; margin-right:4px; }
+.names { display:grid; gap:8px; } .unit { border-top:1px solid var(--line); padding:4px 0 16px; margin-top:16px; } .unit h3 { margin:12px 0 6px; font-size:19px; } .unit .soft { font-size:16px; margin:-4px 0 8px; }
+.slot { margin-top:12px; } .slot > div:first-child { font-weight:600; font-size:16px; margin-bottom:6px; color:var(--soft); }
+.stick { position:sticky; bottom:0; background:var(--page); padding:12px 0 24px; margin-bottom:-24px; border-top:1px solid var(--line); }
+@media (max-width:560px) { #many .two { grid-template-columns:1fr; gap:0; } }
+.col { flex-direction:column; } .btn { display:block; text-align:center; text-decoration:none; } .btn.main { background:var(--deep); color:#fff; }
+#cal { height:min(100%,900px); } #cBar { height:8px; border-radius:4px; background:var(--bg); overflow:hidden; margin-top:8px; } #cBar i { display:block; height:100%; background:var(--sun); border-radius:4px; transition:width .6s; }
+.pill { min-height:46px; padding:8px 16px; border-radius:24px; font-size:16px; border-color:var(--line); color:var(--ink); } .pill[aria-pressed=false] { opacity:.5; text-decoration:line-through; }
+.month { font:600 22px/1.2 var(--serif); margin:28px 0 10px; } .empty { padding:32px 0; text-align:center; color:var(--soft); }
+.date { display:flex; align-items:center; gap:14px; width:100%; text-align:left; border:0; background:var(--c2); color:var(--ink); border-radius:16px; padding:10px 14px 10px 10px; margin-bottom:8px; font-weight:400; } .date > span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; } .date strong { display:block; } .date small { display:block; font-size:15px; color:var(--soft); line-height:1.35; }
+.tile { flex:none; width:56px; height:56px; border-radius:12px; background:var(--c); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; } .tile b { font-size:22px; line-height:1.1; } .date .tile small { color:#fff; font-size:13px; } .mark { color:var(--c); } .mark .ic { width:26px; height:26px; }
+.birthday { --c:#c2473d; --c2:#fcefed; } .anniversary { --c:#97640f; --c2:#fdf5e3; } .yahrzeit { --c:#2c5a8c; --c2:#ecf2f9; } .date.now { outline:3px solid var(--sun); } .pill .ic { color:var(--c); }
+/* the home page */
+main { position:relative; } main::before { content:""; position:absolute; z-index:-1; top:0; left:50%; width:100vw; height:620px; transform:translateX(-50%); background:radial-gradient(ellipse 90% 100% at 50% 0,#fdf0d3 0,rgba(253,240,211,0) 70%); }
+#sprig { display:block; width:min(300px,70%); margin:14px auto 0; } #sprig path { fill:none; stroke:#7fa39b; stroke-width:2; stroke-linecap:round; } #sprig .leaf { fill:#9dbdb4; stroke:none; } #sprig .bud { fill:var(--sun); }
+#pair { display:flex; justify-content:center; margin:0 0 18px; } #pair img { width:112px; height:112px; border-radius:50%; object-fit:cover; border:4px solid #fff; box-shadow:0 4px 18px rgba(20,40,43,.18); } #pair img + img { margin-left:-18px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:12px; } .tiles button { display:flex; flex-direction:column; align-items:center; gap:8px; padding:18px 10px; border:0; border-radius:18px; box-shadow:0 2px 12px rgba(20,40,43,.09); } .tiles svg { width:52px; height:40px; }
+#add { border-radius:18px; box-shadow:0 4px 16px rgba(29,82,87,.28); }
+article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rgba(20,40,43,.08); } article .body::first-letter { font-size:1.5em; color:var(--deep); }
+.by { display:flex; gap:12px; align-items:center; } .ava { flex:none; width:46px; height:46px; border-radius:50%; object-fit:cover; display:grid; place-items:center; color:#fff; font-weight:700; }
+@media (hover:hover) { .tiles button, article { transition:transform .2s, box-shadow .2s; } .tiles button:hover { transform:translateY(-3px); box-shadow:0 8px 22px rgba(20,40,43,.14); } }
+@media (prefers-reduced-motion:no-preference) { #sprig .leaf, #sprig .bud { transform-box:fill-box; transform-origin:50% 100%; animation:popIn .5s cubic-bezier(.3,1.5,.5,1) backwards; animation-delay:calc(var(--i) * 70ms + .2s); } }
 #view { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#102225; }
 #view img { width:100%; height:100%; object-fit:contain; display:block; }
 #view button { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; }
@@ -135,6 +161,7 @@ h3 { font-size:17px; margin:20px 0 8px; }
 @media print {
   @page { margin:16mm; }
   body { background:#fff; font-size:12pt; } main { max-width:none; padding:0; }
+  main::before, #sprig, .ava { display:none !important; } article { box-shadow:none; }
   .noprint, dialog, #toast { display:none !important; }
   article { border:0; border-top:1px solid #aaa; border-radius:0; padding:16pt 0; margin:0; }
   article .body { font-size:13pt; orphans:3; widows:3; }
@@ -154,13 +181,17 @@ h3 { font-size:17px; margin:20px 0 8px; }
   <div id="book" hidden>
     <header>
       <img id="cover" alt="" hidden>
+      <div id="pair" hidden></div>
       <h1 id="title"></h1>
+      <svg id="sprig" viewBox="0 0 300 62" aria-hidden="true"><path d="M8 42C60 24 110 20 150 20s90 4 142 22"/><g transform="translate(128 20.5) rotate(-52)"><path class="leaf" style="--i:1" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(128 20.5) rotate(-128)"><path class="leaf" style="--i:1" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(104 22.4) rotate(-52)"><path class="leaf" style="--i:2" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(104 22.4) rotate(-128)"><path class="leaf" style="--i:2" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(80 25.4) rotate(-52)"><path class="leaf" style="--i:3" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(80 25.4) rotate(-128)"><path class="leaf" style="--i:3" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(56 29.8) rotate(-52)"><path class="leaf" style="--i:4" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(56 29.8) rotate(-128)"><path class="leaf" style="--i:4" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(32 35.5) rotate(-52)"><path class="leaf" style="--i:5" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(32 35.5) rotate(-128)"><path class="leaf" style="--i:5" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(172 20.5) rotate(52)"><path class="leaf" style="--i:1" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(172 20.5) rotate(128)"><path class="leaf" style="--i:1" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(196 22.4) rotate(52)"><path class="leaf" style="--i:2" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(196 22.4) rotate(128)"><path class="leaf" style="--i:2" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(220 25.4) rotate(52)"><path class="leaf" style="--i:3" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(220 25.4) rotate(128)"><path class="leaf" style="--i:3" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(244 29.8) rotate(52)"><path class="leaf" style="--i:4" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(244 29.8) rotate(128)"><path class="leaf" style="--i:4" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(268 35.5) rotate(52)"><path class="leaf" style="--i:5" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><g transform="translate(268 35.5) rotate(128)"><path class="leaf" style="--i:5" d="M0 0C-6-5-5-13 0-19 5-13 6-5 0 0z"/></g><circle class="bud" style="--i:0" cx="150" cy="20" r="6"/></svg>
       <p id="intro"></p>
     </header>
     <div class="noprint">
       <button class="main big" id="add">Add a memory</button>
-      <button class="big" id="treeBtn" style="margin-top:12px" hidden>Family tree</button>
-      <button class="big" id="play" style="margin-top:12px">Play as a slideshow</button>
+      <div class="tiles">
+        <button id="treeBtn" hidden><svg viewBox="0 0 52 40" aria-hidden="true"><path d="M18 8h16M26 8v8M26 16c0 8-16 5-16 13M26 16v13M26 16c0 8 16 5 16 13" fill="none" stroke="#b9cbc8" stroke-width="2.500"/><circle cx="18" cy="8" r="6.500" fill="#d8962a"/><circle cx="34" cy="8" r="6.500" fill="#d8962a"/><circle cx="10" cy="31" r="6.500" fill="#178080"/><circle cx="26" cy="31" r="6.500" fill="#d9574c"/><circle cx="42" cy="31" r="6.500" fill="#7a55c0"/></svg>Family tree</button>
+        <button id="play"><svg viewBox="0 0 52 40" aria-hidden="true"><rect x="14" y="3" width="32" height="25" rx="4" fill="#f2d9a4"/><rect x="6" y="10" width="34" height="27" rx="4" fill="#1d5257"/><path d="M19 17v13l11-6.500z" fill="#fff"/></svg>Slideshow</button>
+      </div>
       <p class="note" id="closed" hidden>This book is closed to new memories, but you can still read it.</p>
       <div class="note" id="saveLink" hidden>
         To change your memory later, use this phone. To be safe, also keep your private link: it works on any phone. Don't share it, because anyone who has it can change what you wrote.
@@ -231,7 +262,7 @@ h3 { font-size:17px; margin:20px 0 8px; }
 </form></dialog>
 
 <section id="tree" aria-label="Family tree" hidden>
-  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><div id="tMore"><button id="tTour">Take a tour</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div></div>
+  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><div id="tMore"><button id="tTour">Take a tour</button><button id="tCal">Calendar</button><button id="tMany">Add many</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div></div>
   <div id="treeWrap"><div id="treePic"><div id="stage"></div></div><p id="tHint"></p><div id="zoom"><button id="zIn" aria-label="Closer">+</button><button id="zOut" aria-label="Farther">−</button><button id="zAll" aria-label="Show everyone">All</button></div>
     <div id="tour" hidden><h2 id="tuName"></h2><p id="tuSub"></p><p id="tuSay"></p><div class="row"><button id="tuBack">Back</button><button id="tuPause">Pause</button><button id="tuNext">Next</button><button id="tuStop">Stop</button><span id="tuN"></span></div></div></div>
   <div id="looseBox" hidden><h3 style="margin-top:0">Not connected yet: tap someone if you know how they fit</h3><div class="chips" id="loose"></div></div>
@@ -248,12 +279,15 @@ h3 { font-size:17px; margin:20px 0 8px; }
   </div>
   <div id="nHow"></div>
   <div id="nNoteBox"><label for="nNote">How might they be related? <span>(optional)</span></label><input type="text" id="nNote" maxlength="200" placeholder="Sally's cousin, I think"></div>
-  <details id="nMore"><summary>More about them (optional)</summary>
+  <div id="nAlso" hidden><label>Adding more than one? <span>Put the other names here, one in each box.</span></label><div id="nMoreNames" class="names"></div></div>
+  <details id="nMore"><summary>Birthday, photo and more (optional)</summary>
+    <label>Birthday <span>(no year)</span></label><div id="nBday"></div>
+    <div id="nAnn"></div>
     <label>Which words fit them?</label>
     <div class="radios"><label><input type="radio" name="sex" value="f"> Sister, aunt…</label><label><input type="radio" name="sex" value="m"> Brother, uncle…</label><label><input type="radio" name="sex" value=""> Neither, or not sure</label></div>
     <div class="two"><div><label for="nNick">Nickname</label><input type="text" id="nNick" maxlength="40"></div><div><label for="nMaiden">Last name at birth</label><input type="text" id="nMaiden" maxlength="40"></div></div>
     <label class="check"><input type="checkbox" id="nPassed"> They have passed away</label>
-    <div class="two" id="nYears" hidden><div><label for="nBorn">Year born</label><input type="text" id="nBorn" maxlength="4" inputmode="numeric"></div><div><label for="nDied">Year died</label><input type="text" id="nDied" maxlength="4" inputmode="numeric"></div></div>
+    <div id="nYz" hidden><label>Yahrzeit <span>(Hebrew date of passing, optional)</span></label><div id="nYzIn"></div></div>
     <label>Photo</label><img id="nFace" class="face" alt="Chosen photo" hidden><input type="file" id="nFile" accept="image/*" hidden>
     <div class="row" style="margin-top:0"><button type="button" id="nPhoto">Choose a photo</button><button type="button" class="bad" id="nPhotoDel" hidden>Remove photo</button></div>
   </details>
@@ -265,6 +299,30 @@ h3 { font-size:17px; margin:20px 0 8px; }
 <dialog id="export" aria-labelledby="eH"><div class="in"><h2 id="eH">Save or print the tree</h2>
   <div class="row"><button id="ePng">Save as a picture</button><button id="ePdf">Print, or save as PDF</button><button id="eGed">Family tree file (GEDCOM)</button></div>
   <p class="soft" style="margin-top:14px">The family tree file is for importing into Ancestry, MyHeritage and similar sites.</p><p class="soft" id="eLoose" style="margin-top:10px"></p><p class="err" id="eErr" role="alert"></p><div class="row"><button id="eX" class="main">Close</button></div></div></dialog>
+<dialog id="many" aria-labelledby="mH"><form class="in" novalidate>
+  <h2 id="mH">Add many at once</h2><p class="soft">Pick a row of the family, then type names under anyone. A new box appears as you type.</p>
+  <div class="two"><div><label for="mWhat">What to add</label><select id="mWhat"><option value="child">Children</option><option value="partner">Husbands and wives</option></select></div><div><label for="mRow">For this row</label><select id="mRow"></select></div></div>
+  <label for="mLast">Last name to add <span>(optional, for children typed with only a first name)</span></label><input type="text" id="mLast" maxlength="30" autocomplete="off">
+  <div id="mList"></div>
+  <p class="err" id="mErr" role="alert"></p><div class="row stick"><button class="main" id="mSave" disabled>Add</button><button type="button" id="mX">Cancel</button></div>
+</form></dialog>
+<dialog id="cal" aria-labelledby="cH"><button id="cX" class="x" aria-label="Close">×</button><div class="in">
+  <h2 id="cH">Family calendar</h2><p class="soft" id="cSub"></p><div id="cBar"><i></i></div>
+  <div class="row"><button id="cAdd" class="main">Add dates</button><button id="cGet">Put it on my calendar</button></div>
+  <div class="row" id="cPick"></div><div id="cList"></div></div></dialog>
+<dialog id="days" aria-labelledby="dH"><form class="in" novalidate>
+  <h2 id="dH">Add dates</h2><p class="soft">Fill in what you know and leave the rest. No years.</p>
+  <input type="search" id="dQ" placeholder="Type a name" aria-label="Type a name" style="width:100%;margin-top:14px">
+  <label class="check"><input type="checkbox" id="dMiss" checked> Only show what’s missing</label>
+  <div id="dList"></div>
+  <p class="err" id="dErr" role="alert"></p><div class="row stick"><button class="main" id="dSave" disabled>Save</button><button type="button" id="dX">Cancel</button></div>
+</form></dialog>
+<dialog id="get" aria-labelledby="gH"><button id="gX" class="x" aria-label="Close">×</button><div class="in">
+  <h2 id="gH">Put it on my calendar</h2><p class="soft" id="gWho"></p>
+  <div class="row col"><a class="btn main" id="gApple">iPhone, iPad or Mac</a><a class="btn" id="gGoogle" target="_blank" rel="noopener">Google Calendar</a><a class="btn" id="gOut" target="_blank" rel="noopener">Outlook</a></div>
+  <p>These keep up by themselves as the family adds dates. Google can take a day. For Google, use a computer.</p>
+  <div class="row"><button id="gFile">Download a file instead</button><button id="gCopy">Copy the calendar’s address</button></div>
+  <p class="soft" style="margin-top:14px">The file doesn’t update. Anyone you give the address to can see these names and dates.</p></div></dialog>
 <dialog id="choose" aria-labelledby="chT"><div class="in"><h2 id="chT"></h2><input type="search" id="chQ" placeholder="Type a name" aria-label="Type a name" style="width:100%"><div id="chList"></div><div class="row"><button id="chNone"></button><button id="chX">Cancel</button></div></div></dialog>
 
 <dialog id="ask" aria-labelledby="askT"><div class="in"><h2 id="askT"></h2><p id="askB"></p>
@@ -274,7 +332,8 @@ h3 { font-size:17px; margin:20px 0 8px; }
 <div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
-<script src="./tree.js?v=3"></script>
+<script src="./dates.js?v=4"></script>
+<script src="./tree.js?v=4"></script>
 <script>
 'use strict';
 const API = 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book';
@@ -288,7 +347,7 @@ const store = {
 const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'); };
 const WHY = {
-  gone_person: 'That person isn\'t on the tree anymore.', not_yours_person: 'Only the person who added this can change it. You can suggest a correction instead.', tree_closed: 'The family tree is closed to changes.', full_tree: 'The family tree is full.',
+  bad_date: 'That date doesn\'t exist. Please check the month and day.', gone_person: 'That person isn\'t on the tree anymore.', not_yours_person: 'Only the person who added this can change it. You can suggest a correction instead.', tree_closed: 'The family tree is closed to changes.', full_tree: 'The family tree is full.',
   others_connected: 'Other people have connected relatives to them, so only the person who runs this book can remove them.', loop: 'That would make someone their own ancestor. Please check who is the parent and who is the child.',
   no_book: 'This link isn\'t complete. Please scan the QR code again.', closed: 'This book is closed to changes.',
   not_yours: 'Only the person who wrote this can change it.', gone: 'This memory was removed.', no_name: 'Please fill in the name.',
@@ -351,6 +410,8 @@ function render() {
   document.title = book.title; $('title').textContent = book.title; $('intro').textContent = book.intro; $('intro').hidden = !book.intro;
   $('cover').hidden = !book.cover; if (book.cover && $('cover').src !== book.cover) $('cover').src = book.cover;
   $('cover').alt = book.title;
+  const duo = !book.cover && data.people.length ? [data.people[0].id, ...data.links.filter((l) => l.kind === 'partner' && l.type !== 'former' && (l.a === data.people[0].id || l.b === data.people[0].id)).map((l) => l.a === data.people[0].id ? l.b : l.a)].slice(0, 2).map((id) => data.people.find((p) => p.id === id)).filter((p) => p && p.photo) : [];   // the couple the tree began with, when there is no main photo
+  $('pair').hidden = !duo.length; $('pair').replaceChildren(...duo.map((p) => { const i = el('img'); i.src = p.photo; i.alt = p.name; return i; }));
   const can = book.open || data.admin;
   $('add').hidden = !can; $('closed').hidden = book.open;
   $('saveLink').hidden = !book.open || !entries.some((e) => e.mine);
@@ -402,9 +463,10 @@ function drawList() {
       au.onerror = () => { t.textContent = 'This phone can\'t play this recording. Try a computer or a newer phone.'; };
       d.append(t, au, el('span', 'printOnly', 'There is also a voice recording in the online book.')); a.append(d);
     }
-    const w = el('p', 'who', e.name);
+    const w = el('p', 'who', e.name), face = data.people.find((p) => p.id === e.person && p.photo), by = el('div', 'by');
+    const ava = face ? el('img', 'ava') : el('span', 'ava', [...e.name.trim()][0].toUpperCase()); if (face) { ava.src = face.photo; ava.alt = ''; } else { ava.style.background = ['#178080', '#c2473d', '#7a55c0', '#97640f', '#2c5a8c', '#4a7d2c'][[...e.name].reduce((n, c) => n + c.codePointAt(0), 0) % 6]; ava.setAttribute('aria-hidden', 'true'); }
     w.append(el('small', '', [e.relation, when(e)].filter(Boolean).join(' · ')));
-    a.append(w);
+    by.append(ava, w); a.append(by);
     const r = el('div', 'row noprint');
     const onTree = e.person && data.people.some((p) => p.id === e.person);
     if (!e.waiting) {
@@ -744,6 +806,7 @@ window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();
 </script>
-<script src="./treeui.js?v=3"></script>
+<script src="./treeui.js?v=4"></script>
+<script src="./familyui.js?v=4"></script>
 </body>
 </html>

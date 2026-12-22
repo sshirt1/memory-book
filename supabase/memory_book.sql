@@ -70,3 +70,58 @@ grant all on public.memory_hearts to service_role;
 
 update storage.buckets set file_size_limit = 6291456, allowed_mime_types = array['image/jpeg', 'audio/mp4', 'audio/webm']
 where id = 'memory-book';
+
+-- ---- 🌳 family tree (safe to run again)
+alter table public.memory_books add column if not exists tree_open boolean not null default true;   -- guests can add people
+
+create table if not exists public.memory_people (
+  id uuid primary key,
+  book_id uuid not null references public.memory_books (id) on delete cascade,
+  author_hash text not null,                    -- who added them ('owner' = only the owner can change them)
+  name text not null check (char_length(name) between 1 and 60),
+  maiden text not null default '' check (char_length(maiden) <= 40),
+  nick text not null default '' check (char_length(nick) <= 40),
+  sex text not null default '' check (sex in ('', 'f', 'm')),        -- only for words like aunt or uncle
+  passed boolean not null default false,
+  born text not null default '' check (born ~ '^([0-9]{4})?$'),      -- years are kept only for people who have passed away
+  died text not null default '' check (died ~ '^([0-9]{4})?$'),
+  note text not null default '' check (char_length(note) <= 200),
+  photo_path text,
+  created_at timestamptz not null default now(),
+  check (passed or (born = '' and died = ''))
+);
+create index if not exists memory_people_book on public.memory_people (book_id, created_at);
+
+create table if not exists public.memory_links (
+  id uuid primary key,
+  book_id uuid not null references public.memory_books (id) on delete cascade,
+  author_hash text not null,
+  kind text not null check (kind in ('parent', 'partner')),           -- parent: a is a parent of b
+  type text not null,
+  a uuid not null references public.memory_people (id) on delete cascade,
+  b uuid not null references public.memory_people (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (kind, a, b),
+  check (a <> b),
+  check ((kind = 'parent' and type in ('birth', 'adopted', 'step')) or (kind = 'partner' and type in ('married', 'partner', 'former') and a < b))
+);
+create index if not exists memory_links_book on public.memory_links (book_id);
+create index if not exists memory_links_b on public.memory_links (b);
+
+create table if not exists public.memory_fixes (   -- corrections people suggest, for the owner
+  id uuid primary key default gen_random_uuid(),
+  book_id uuid not null references public.memory_books (id) on delete cascade,
+  person_id uuid not null references public.memory_people (id) on delete cascade,
+  who text not null default '' check (char_length(who) <= 60),
+  body text not null check (char_length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists memory_fixes_book on public.memory_fixes (book_id);
+
+alter table public.memory_entries add column if not exists person_id uuid references public.memory_people (id) on delete set null;   -- the writer, on the tree
+
+alter table public.memory_people enable row level security;
+alter table public.memory_links enable row level security;
+alter table public.memory_fixes enable row level security;
+revoke all on public.memory_people, public.memory_links, public.memory_fixes from anon, authenticated;
+grant all on public.memory_people, public.memory_links, public.memory_fixes to service_role;

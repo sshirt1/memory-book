@@ -1,0 +1,317 @@
+'use strict';
+// 🌳 The thinking part of the family tree: no page, no network, so test/tree.test.js can check it.
+// people: [{ id, name, sex: 'f' | 'm' | '', passed, born, died, maiden, nick, note }]
+// links:  [{ kind: 'parent', a: <parent>, b: <child>, type: 'birth' | 'adopted' | 'step' }
+//          { kind: 'partner', a, b, type: 'married' | 'partner' | 'former' }]
+const FamilyTree = (() => {
+  function index(people, links) {
+    const by = new Map(people.map((p) => [p.id, p])), par = new Map(), kids = new Map(), mates = new Map();
+    for (const p of people) { par.set(p.id, []); kids.set(p.id, []); mates.set(p.id, []); }
+    for (const l of links) {
+      if (!by.has(l.a) || !by.has(l.b) || l.a === l.b) continue;
+      if (l.kind === 'parent') { par.get(l.b).push({ id: l.a, type: l.type }); kids.get(l.a).push({ id: l.b, type: l.type }); }
+      else { mates.get(l.a).push({ id: l.b, type: l.type }); mates.get(l.b).push({ id: l.a, type: l.type }); }
+    }
+    const up = new Map();
+    const anc = (id) => {   // everyone above (birth and adopted), with how many generations up; includes the person at 0
+      if (up.has(id)) return up.get(id);
+      const m = new Map([[id, 0]]), q = [id];
+      while (q.length) { const x = q.shift(); for (const p of par.get(x)) if (p.type !== 'step' && !m.has(p.id)) { m.set(p.id, m.get(x) + 1); q.push(p.id); } }
+      up.set(id, m); return m;
+    };
+    return { by, par, kids, mates, anc };
+  }
+  const own = (list) => list.filter((x) => x.type !== 'step');
+  function siblings(T, id) {
+    const out = new Set();
+    for (const p of own(T.par.get(id))) for (const k of own(T.kids.get(p.id))) if (k.id !== id) out.add(k.id);
+    return [...out];
+  }
+
+  // ---- who is P to M?
+  const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+  const ord = (n) => ORD[n] || n + 'th';
+  const greats = (n) => n <= 0 ? '' : n <= 2 ? 'great-'.repeat(n) : ord(n) + ' great-';
+  const word = (p, f, m, n) => p.sex === 'f' ? f : p.sex === 'm' ? m : n;
+  function blood(T, M, P) {
+    const a = T.anc(M), b = T.anc(P), p = T.by.get(P);
+    let u = 0, v = 0, best = Infinity;
+    for (const [id, d] of a) if (b.has(id) && d + b.get(id) < best) { best = d + b.get(id); u = d; v = b.get(id); }
+    if (best === Infinity || M === P) return null;
+    let s;
+    if (v === 0) s = u === 1 ? word(p, 'mother', 'father', 'parent') : greats(u - 2) + word(p, 'grandmother', 'grandfather', 'grandparent');
+    else if (u === 0) s = v === 1 ? word(p, 'daughter', 'son', 'child') : greats(v - 2) + word(p, 'granddaughter', 'grandson', 'grandchild');
+    else if (u === 1 && v === 1) {
+      const x = own(T.par.get(M)).map((q) => q.id), y = own(T.par.get(P)).map((q) => q.id);
+      s = (x.length > 1 && y.length > 1 && x.filter((q) => y.includes(q)).length === 1 ? 'half-' : '') + word(p, 'sister', 'brother', 'sibling');
+    } else if (u === 1) s = greats(v - 2) + word(p, 'niece', 'nephew', 'niece or nephew');
+    else if (v === 1) s = greats(u - 2) + word(p, 'aunt', 'uncle', 'aunt or uncle');
+    else {
+      const away = Math.abs(u - v);
+      s = ord(Math.min(u, v) - 1) + ' cousin' + (away ? away === 1 ? ' once removed' : away === 2 ? ' twice removed' : ' ' + away + ' times removed' : '');
+    }
+    return { s, d: best, u, v };
+  }
+  function mate(T, M, P) {
+    const l = T.mates.get(M).find((x) => x.id === P), p = T.by.get(P);
+    return l ? { s: l.type === 'married' ? word(p, 'wife', 'husband', 'spouse') : l.type === 'former' ? 'former partner' : 'partner', d: 1 } : null;
+  }
+  function step(T, M, P) {
+    const p = T.by.get(P);
+    if (T.par.get(M).some((x) => x.id === P)) return { s: word(p, 'stepmother', 'stepfather', 'step-parent'), d: 1 };
+    if (T.kids.get(M).some((x) => x.id === P)) return { s: word(p, 'stepdaughter', 'stepson', 'stepchild'), d: 1 };
+    return null;
+  }
+  const basic = (T, M, P) => blood(T, M, P) || mate(T, M, P) || step(T, M, P);
+  function marriage(T, M, P) {
+    const p = T.by.get(P), now = (id) => T.mates.get(id).filter((x) => x.type !== 'former').map((x) => x.id);
+    for (const s of now(M)) {   // my partner's family
+      const b = blood(T, s, P); if (!b) continue;
+      if (b.v === 0 && b.u === 1) return word(p, 'mother-in-law', 'father-in-law', 'parent-in-law');
+      if (b.u === 0 && b.v === 1) return word(p, 'stepdaughter', 'stepson', 'stepchild');
+      if (b.u === 1 && b.v === 1) return word(p, 'sister-in-law', 'brother-in-law', 'sibling-in-law');
+    }
+    for (const r of now(P)) {   // married into my family
+      const b = blood(T, M, r); if (!b) continue;
+      if (b.v === 0) return b.u === 1 ? word(p, 'stepmother', 'stepfather', 'step-parent') : 'step-' + greats(b.u - 2) + word(p, 'grandmother', 'grandfather', 'grandparent');
+      if (b.u === 0 && b.v === 1) return word(p, 'daughter-in-law', 'son-in-law', 'child-in-law');
+      if (b.u === 1 && b.v === 1) return word(p, 'sister-in-law', 'brother-in-law', 'sibling-in-law');
+      if (b.v === 1) return greats(b.u - 2) + word(p, 'aunt', 'uncle', 'aunt or uncle') + ' by marriage';
+    }
+    const steps = new Set();
+    for (const x of T.par.get(M)) { if (x.type === 'step') steps.add(x.id); else now(x.id).forEach((y) => steps.add(y)); }
+    for (const x of steps) if (T.kids.get(x).some((c) => c.id === P)) return word(p, 'stepsister', 'stepbrother', 'stepsibling');
+    return null;
+  }
+  // Every person's label for one "me": Map id → text ('' when nothing connects them)
+  function labels(T, M) {
+    const out = new Map(); if (!T.by.has(M)) return out;
+    const near = [...T.by.keys()].map((id) => [id, id === M ? null : basic(T, M, id)]).filter((x) => x[1]);
+    const seen = new Set([M]), q = [M];
+    while (q.length) { const x = q.shift(); for (const l of [T.par, T.kids, T.mates]) for (const y of l.get(x)) if (!seen.has(y.id)) { seen.add(y.id); q.push(y.id); } }
+    for (const id of T.by.keys()) {
+      if (id === M) { out.set(id, 'you'); continue; }
+      let s = (basic(T, M, id) || {}).s || marriage(T, M, id);
+      if (!s && seen.has(id)) {
+        let best = Infinity;   // through one person in between: "first cousin's husband"
+        for (const [r, first] of near) {
+          if (r === id || first.d >= best) continue;
+          let then = basic(T, r, id); if (!then) { const m = marriage(T, r, id); then = m && { s: m, d: 2.5 }; }
+          if (then && first.d + then.d < best) { best = first.d + then.d; s = first.s + '\u2019s ' + then.s; }
+        }
+        s = s || 'related by marriage';
+      }
+      out.set(id, s || '');
+    }
+    return out;
+  }
+  // Would "a is a parent of b" make someone their own ancestor?
+  const loops = (T, a, b) => { const s = new Set([a]), q = [a]; while (q.length) for (const p of T.par.get(q.shift())) if (!s.has(p.id)) { s.add(p.id); q.push(p.id); } return s.has(b); };
+
+  // ---- drawing: people in rows by generation, partners side by side
+  const W = 150, H = 146, GAP = 22, BLOCK = 46, ROW = 46, LANE = 14;
+  function layout(T) {
+    const joined = [...T.by.keys()].filter((id) => T.par.get(id).length || T.kids.get(id).length || T.mates.get(id).length);
+    const loose = [...T.by.keys()].filter((id) => !joined.includes(id));
+    const order = new Map(joined.map((id, i) => [id, i])), pos = new Map(), lines = []; let left = 0, tall = 0;
+    const done = new Set();
+    const comps = [];
+    for (const start of joined) {
+      if (done.has(start)) continue;
+      const gen = new Map([[start, 0]]), q = [start]; done.add(start);
+      while (q.length) {
+        const x = q.shift();
+        for (const [l, d] of [[T.mates, 0], [T.par, -1], [T.kids, 1]]) for (const y of l.get(x)) if (!done.has(y.id)) { done.add(y.id); gen.set(y.id, gen.get(x) + d); q.push(y.id); }
+      }
+      comps.push(gen);
+    }
+    comps.sort((a, b) => b.size - a.size);
+    for (const gen of comps) {
+      const ids = [...gen.keys()].sort((a, b) => order.get(a) - order.get(b));
+      for (let i = 0, moved = true; moved && i < ids.length + 2; i++) {   // a child is always below every parent
+        moved = false;
+        for (const id of ids) for (const p of T.par.get(id)) if (gen.get(id) <= gen.get(p.id)) { gen.set(id, gen.get(p.id) + 1); moved = true; }
+      }
+      const low = Math.min(...gen.values()); for (const id of ids) gen.set(id, gen.get(id) - low);
+      // families: the same parents → their children
+      const fam = new Map();
+      const addFam = (ps, c, dash) => { const key = [...ps].sort().join() + dash; if (!fam.has(key)) fam.set(key, { ps, kids: [], dash }); fam.get(key).kids.push(c); };
+      for (const id of ids) {
+        const real = own(T.par.get(id)).map((p) => p.id); if (real.length) addFam(real, id, '');
+        for (const s of T.par.get(id)) if (s.type === 'step' && !T.mates.get(s.id).some((m) => real.includes(m.id))) addFam([s.id], id, 'step');
+      }
+      // blocks: partners and co-parents of one generation stand together
+      const next = new Map(ids.map((id) => [id, new Set()]));
+      const tie = (a, b) => { if (a !== b && gen.get(a) === gen.get(b)) { next.get(a).add(b); next.get(b).add(a); } };
+      for (const id of ids) for (const m of T.mates.get(id)) tie(id, m.id);
+      for (const f of fam.values()) for (const a of f.ps) for (const b of f.ps) tie(a, b);
+      const blockOf = new Map(), blocks = [];
+      for (const id of [...ids].sort((a, b) => (next.get(a).size === 1 ? 0 : 1) - (next.get(b).size === 1 ? 0 : 1) || order.get(a) - order.get(b))) {
+        if (blockOf.has(id)) continue;
+        const b = { ids: [], gen: gen.get(id), x: 0 }; blocks.push(b);
+        const walk = (x) => { if (blockOf.has(x)) return; blockOf.set(x, b); b.ids.push(x); [...next.get(x)].sort((m, n) => next.get(m).size - next.get(n).size).forEach(walk); };
+        walk(id); b.w = b.ids.length * W + (b.ids.length - 1) * GAP;
+      }
+      const rows = []; for (const b of blocks) (rows[b.gen] = rows[b.gen] || []).push(b);
+      for (let i = 0; i < rows.length; i++) rows[i] = rows[i] || [];
+      const fams = [...fam.values()];
+      const kidsOf = new Map(blocks.map((b) => [b, []]));
+      for (const f of fams) for (const p of new Set(f.ps.map((x) => blockOf.get(x)))) kidsOf.get(p).push(...f.kids);
+      // first order: whole families together, the biggest first
+      const size = (b, s = new Set()) => { if (s.has(b)) return s.size; s.add(b); for (const k of kidsOf.get(b)) size(blockOf.get(k), s); return s.size; };
+      const sizes = new Map(blocks.map((b) => [b, size(b)])), put = new Set(), sorted = rows.map(() => []);
+      const place = (b) => { if (put.has(b)) return; put.add(b); sorted[b.gen].push(b); for (const k of kidsOf.get(b)) place(blockOf.get(k)); };
+      [...blocks].sort((a, b) => a.gen - b.gen || sizes.get(b) - sizes.get(a)).forEach(place);
+      const cx = (id) => { const b = blockOf.get(id); return b.x + b.ids.indexOf(id) * (W + GAP) + W / 2; };
+      const mid = (f) => f.ps.reduce((t, p) => t + cx(p), 0) / f.ps.length;
+      const pack = (row) => { let x = 0; for (const b of row) { b.x = x; x += b.w + BLOCK; } };
+      const upOf = new Map(ids.map((id) => [id, fams.filter((f) => f.kids.includes(id))]));
+      const crossings = () => {
+        let n = 0; const e = fams.flatMap((f) => f.kids.map((k) => [gen.get(k), mid(f), cx(k)]));
+        for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) if (e[i][0] === e[j][0] && (e[i][1] - e[j][1]) * (e[i][2] - e[j][2]) < 0) n++;
+        return n;
+      };
+      const mean = (l) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+      // where each block would like to be; from: 'up' parents, 'down' children, '' both
+      const wish = (b, from) => {
+        const w = [];
+        if (from !== 'down') b.ids.forEach((id, i) => { for (const f of upOf.get(id)) w.push(mid(f) - i * (W + GAP) - W / 2); });
+        if (from !== 'up') for (const f of fams) if (blockOf.get(f.ps[0]) === b) w.push(b.x + mean(f.kids.map(cx)) - mid(f));
+        return mean(w);
+      };
+      const settle = (row, from) => {   // nearest places to the wishes without overlapping (pool adjacent violators)
+        let off = 0; const g = [];
+        for (const b of row) {
+          const w = wish(b, from); let c = { sum: ((w === null ? b.x : w) - off) * (w === null ? 0.05 : 1), n: w === null ? 0.05 : 1, list: [[b, off]] };
+          while (g.length && g[g.length - 1].sum / g[g.length - 1].n > c.sum / c.n) { const p = g.pop(); c = { sum: p.sum + c.sum, n: p.n + c.n, list: p.list.concat(c.list) }; }
+          g.push(c); off += b.w + BLOCK;
+        }
+        for (const c of g) for (const [b, o] of c.list) b.x = c.sum / c.n + o;
+      };
+      const flip = (b) => {
+        const u = b.ids.map((id) => mean(upOf.get(id).map(mid))), known = u.filter((x) => x !== null);
+        if (known.length > 1 && u.find((x) => x !== null) > [...u].reverse().find((x) => x !== null)) b.ids.reverse();
+        else if (known.length === 1 && b.ids.length === 2 && upOf.get(b.ids[0]).length + upOf.get(b.ids[1]).length === 1) {
+          const row = sorted[b.gen], i = row.indexOf(b), sib = (o) => o && o.ids.some((x) => upOf.get(x).some((f) => b.ids.some((y) => f.kids.includes(y))));
+          const inner = upOf.get(b.ids[0]).length ? 0 : 1;   // stand on the side where the brothers and sisters are
+          if ((sib(row[i - 1]) && !sib(row[i + 1]) && inner === 1) || (sib(row[i + 1]) && !sib(row[i - 1]) && inner === 0)) b.ids.reverse();
+        }
+      };
+      sorted.forEach(pack);
+      const keep = () => ({ n: crossings(), rows: sorted.map((r) => [...r]), ids: new Map(blocks.map((b) => [b, [...b.ids]])) });
+      for (let i = 0; i < 3; i++) for (const r of sorted) settle(r, '');
+      let best = keep();
+      for (let i = 0; i < 14 && best.n; i++) {
+        const down = i % 2 === 0;
+        for (const r of down ? sorted : [...sorted].reverse()) {
+          const w = new Map(r.map((b) => { const v = wish(b, down ? 'up' : 'down'); return [b, (v === null ? b.x : v) + b.w / 2]; }));
+          r.sort((a, b) => w.get(a) - w.get(b)); pack(r); settle(r, down ? 'up' : 'down'); if (down) r.forEach(flip);
+        }
+        for (const r of sorted) settle(r, '');
+        const now = keep(); if (now.n < best.n) best = now;
+      }
+      best.rows.forEach((r, i) => { sorted[i] = r; }); for (const [b, l] of best.ids) b.ids = l;
+      sorted.forEach(pack);
+      for (let i = 0; i < 40; i++) { for (const r of sorted) { if (i < 6) r.forEach(flip); settle(r, i % 3 ? '' : 'up'); } for (const r of [...sorted].reverse()) settle(r, i % 3 ? '' : 'down'); }
+      for (const r of [...sorted].reverse()) settle(r, '');
+      // each family's sideways line gets its own height, so lines of different families never lie on each other
+      const gapH = rows.map(() => ROW), info = [];
+      for (let g = 0; g < rows.length; g++) {
+        const here = fams.filter((f) => Math.max(...f.ps.map((p) => gen.get(p))) === g).map((f) => {
+          const l = f.ps.length === 2 && blockOf.get(f.ps[0]) === blockOf.get(f.ps[1]) ? f.ps.map((p) => blockOf.get(p).ids.indexOf(p)) : null;
+          const beside = l && Math.abs(l[0] - l[1]) === 1, tops = beside ? [mid(f)] : f.ps.map(cx), xs = [...tops, ...f.kids.map(cx)];
+          return { f, beside, tops, a: Math.min(...xs), b: Math.max(...xs), lane: 0 };
+        }).sort((a, b) => a.a - b.a);
+        const ends = [];
+        for (const h of here) { let n = 0; while (ends[n] !== undefined && ends[n] > h.a - 8) n++; ends[n] = h.b; h.lane = n; }
+        gapH[g] = ROW + Math.max(0, ends.length - 1) * LANE; info.push(...here);
+      }
+      const y = []; rows.reduce((t, _, i) => { y[i] = t; return t + H + gapH[i]; }, 0);
+      const shift = left - Math.min(...blocks.map((b) => b.x));
+      for (const b of blocks) b.ids.forEach((id, i) => pos.set(id, { x: b.x + shift + i * (W + GAP), y: y[b.gen] }));
+      for (const h of info) {
+        const g = Math.max(...h.f.ps.map((p) => gen.get(p))), bus = y[g] + H + 20 + h.lane * LANE;
+        let d = '';
+        h.tops.forEach((x, i) => { d += `M${x + shift} ${h.beside ? y[g] + H / 2 : y[gen.get(h.f.ps[i])] + H}V${bus}`; });
+        d += `M${h.a + shift} ${bus}H${h.b + shift}`;
+        for (const k of h.f.kids) d += `M${cx(k) + shift} ${bus}V${y[gen.get(k)]}`;
+        lines.push({ d, dash: !!h.f.dash });
+      }
+      const drawn = new Set();
+      for (const id of ids) for (const m of T.mates.get(id)) {
+        const key = [id, m.id].sort().join(); if (drawn.has(key)) continue; drawn.add(key);
+        const [p, r] = [pos.get(id), pos.get(m.id)].sort((a, b) => a.x - b.x), side = p.y === r.y && r.x - p.x < W + GAP + 1;
+        lines.push({ d: side ? `M${p.x + W} ${p.y + H / 2}H${r.x}` : `M${p.x + W / 2} ${p.y}V${Math.min(p.y, r.y) - 10}H${r.x + W / 2}V${r.y}`, dash: m.type === 'former', mate: true });
+      }
+      for (const h of info) if (h.beside) { const [p, r] = h.f.ps.map((x) => pos.get(x)).sort((a, b) => a.x - b.x); if (!drawn.has([...h.f.ps].sort().join())) lines.push({ d: `M${p.x + W} ${p.y + H / 2}H${r.x}`, dash: true, mate: true }); }
+      left += Math.max(...blocks.map((b) => b.x + b.w)) - Math.min(...blocks.map((b) => b.x)) + 110;
+      tall = Math.max(tall, y[y.length - 1] + H);
+    }
+    return { pos, lines, loose, w: Math.max(W, left - 110), h: tall || H };
+  }
+
+  // ---- the picture
+  const esc = (s) => String(s).replace(/[\u0000-\u001f]/g, ' ').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  const years = (p) => p.passed && (p.born || p.died) ? (p.born || '?') + ' \u2013 ' + (p.died || '?') : '';
+  function wrap(s, max, rows) {
+    const out = ['']; for (const w of s.split(/\s+/)) { const l = out[out.length - 1]; if (!l) out[out.length - 1] = w; else if ((l + ' ' + w).length <= max) out[out.length - 1] = l + ' ' + w; else out.push(w); }
+    if (out.length > rows) { out.length = rows; out[rows - 1] += '\u2026'; }
+    return out.map((l) => l.length > max + 1 ? l.slice(0, max) + '\u2026' : l);
+  }
+  // o: { labels: Map, photo: (person) → address or data, title, me, clip: a prefix so two pictures on one page don't mix }
+  function svg(T, L, o = {}) {
+    const PAD = 30, top = o.title ? 110 : PAD, w = L.w + PAD * 2, h = L.h + top + PAD, c = o.clip || 'c';
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" text-anchor="middle"><rect width="${w}" height="${h}" fill="${o.title ? '#fff' : '#eaf0ef'}"/>`;
+    if (o.title) s += `<text x="${w / 2}" y="66" font-family="Georgia,serif" font-weight="600" font-size="${Math.min(44, w / (o.title.length * 0.6))}" fill="#21363a">${esc(o.title)}</text>`;
+    s += `<g transform="translate(${PAD} ${top})">`;
+    for (const l of L.lines) s += `<path d="${l.d}" fill="none" stroke="${l.mate ? '#e0a93b' : '#7d9694'}" stroke-width="${l.mate ? 4 : 2}"${l.dash ? ' stroke-dasharray="7 6"' : ''}/>`;
+    let n = 0;
+    for (const [id, at] of L.pos) {
+      const p = T.by.get(id), photo = o.photo && o.photo(p), rows = wrap(p.name, 17, 2), who = o.labels && o.labels.get(id), me = o.me === id; n++;
+      s += `<g data-id="${esc(id)}" transform="translate(${at.x} ${at.y})"><rect width="${W}" height="${H}" rx="10" fill="${me ? '#fff6e0' : '#fff'}" stroke="${me ? '#e0a93b' : '#1d5257'}" stroke-width="${me ? 4 : 1.5}"/><circle cx="75" cy="36" r="25" fill="#d9e5e3"/>`;
+      if (photo) s += `<clipPath id="${c}${n}"><circle cx="75" cy="36" r="25"/></clipPath><image href="${esc(photo)}" x="50" y="11" width="50" height="50" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c}${n})"/>`;
+      else s += `<text x="75" y="43" font-size="20" font-weight="600" fill="#1d5257">${esc(p.name.split(/\s+/).filter(Boolean).map((x) => [...x][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase())}</text>`;
+      rows.forEach((r, i) => { s += `<text x="75" y="${82 + i * 18}" font-size="15" font-weight="700" fill="#21363a">${esc(r)}</text>`; });
+      let y = 82 + rows.length * 18;
+      if (years(p)) { s += `<text x="75" y="${y}" font-size="13" fill="#566a6d">${esc(years(p))}</text>`; y += 17; }
+      if (who) for (const t of wrap(who, 21, y > 125 ? 1 : 2)) { s += `<text x="75" y="${y}" font-size="13" font-style="italic" fill="#1d5257">${esc(t)}</text>`; y += 16; }
+      s += '</g>';
+    }
+    return s + '</g></svg>';
+  }
+
+  // ---- GEDCOM 5.5.1, the file Ancestry, MyHeritage and the others import
+  function gedcom(T, title) {
+    const out = [], clean = (s) => String(s || '').replace(/[\r\n@]+/g, ' ').trim(), no = new Map([...T.by.keys()].map((id, i) => [id, '@I' + (i + 1) + '@'])), fam = new Map();
+    const get = (ids) => { const key = [...ids].sort().join(); if (!fam.has(key)) fam.set(key, { ids: [...ids], kids: [], no: '@F' + (fam.size + 1) + '@' }); return fam.get(key); };
+    for (const id of T.by.keys()) for (const m of T.mates.get(id)) Object.assign(get([id, m.id]), { type: m.type });
+    for (const id of T.by.keys()) for (const t of ['birth', 'adopted', 'step']) {
+      const ps = T.par.get(id).filter((p) => p.type === t).map((p) => p.id);
+      for (let i = 0; i < ps.length; i += 2) {
+        if (t === 'step' && T.mates.get(ps[i]).some((m) => own(T.par.get(id)).some((p) => p.id === m.id))) { i--; continue; }   // clear from the marriage
+        get(ps.slice(i, i + 2)).kids.push({ id, t });
+      }
+    }
+    out.push('0 HEAD', '1 SOUR MemoryBook', '1 GEDC', '2 VERS 5.5.1', '2 FORM LINEAGE-LINKED', '1 CHAR UTF-8', '1 SUBM @S1@', '0 @S1@ SUBM', '1 NAME ' + (clean(title) || 'Family'));
+    for (const [id, p] of T.by) {
+      const parts = clean(p.name).replace(/\//g, ' ').split(/\s+/), last = parts.length > 1 ? parts.pop() : '', maiden = clean(p.maiden).replace(/\//g, ' ');
+      out.push(`0 ${no.get(id)} INDI`, `1 NAME ${parts.join(' ')} /${maiden || last}/`);
+      if (p.nick) out.push('2 NICK ' + clean(p.nick));
+      if (maiden && last) out.push(`1 NAME ${parts.join(' ')} /${last}/`, '2 TYPE married');
+      out.push('1 SEX ' + (p.sex === 'f' ? 'F' : p.sex === 'm' ? 'M' : 'U'));
+      if (p.passed) { if (p.born) out.push('1 BIRT', '2 DATE ' + clean(p.born)); if (p.died) out.push('1 DEAT', '2 DATE ' + clean(p.died)); else out.push('1 DEAT Y'); }
+      if (p.note) out.push('1 NOTE ' + clean(p.note));
+      for (const f of fam.values()) { if (f.ids.includes(id)) out.push('1 FAMS ' + f.no); for (const k of f.kids) if (k.id === id) { out.push('1 FAMC ' + f.no); if (k.t === 'step') out.push('2 NOTE Step-parent'); else out.push('2 PEDI ' + k.t); } }
+    }
+    for (const f of fam.values()) {
+      const ps = f.ids.map((id) => T.by.get(id)); if (ps.length > 1 ? (ps[0].sex === 'f' && ps[1].sex !== 'f') || (ps[1].sex === 'm' && ps[0].sex !== 'm') : false) ps.reverse();
+      out.push(`0 ${f.no} FAM`);
+      ps.forEach((p, i) => out.push((ps.length === 1 ? p.sex === 'f' ? '1 WIFE ' : '1 HUSB ' : i ? '1 WIFE ' : '1 HUSB ') + no.get(p.id)));
+      if (f.type === 'married') out.push('1 MARR Y'); if (f.type === 'former') out.push('1 DIV Y');
+      for (const k of f.kids) out.push('1 CHIL ' + no.get(k.id));
+    }
+    return out.concat('0 TRLR', '').join('\r\n');
+  }
+  return { index, own, siblings, labels, loops, layout, svg, gedcom, years, W, H };
+})();
+if (typeof module !== 'undefined') module.exports = FamilyTree;

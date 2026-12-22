@@ -140,6 +140,9 @@ input[type=date] { width:100%; font:18px/1.4 system-ui,-apple-system,sans-serif;
 .tile { flex:none; width:56px; height:56px; border-radius:12px; background:var(--c); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; } .tile b { font-size:22px; line-height:1.1; } .date .tile small { color:#fff; font-size:13px; } .mark { color:var(--c); } .mark .ic { width:26px; height:26px; }
 .memory { --c:#5d6b72; --c2:#eff2f3; } .birthday { --c:#c2473d; --c2:#fcefed; } .anniversary { --c:#97640f; --c2:#fdf5e3; } .yahrzeit { --c:#2c5a8c; --c2:#ecf2f9; } .date.now { outline:3px solid var(--sun); } .pill .ic { color:var(--c); }
 .pair { display:flex; gap:10px; align-items:flex-start; border-top:1px solid var(--line); padding:12px 0; } .pair > input { width:26px; height:26px; margin:2px 0 0; flex:none; } .pair > div { flex:1; min-width:0; overflow-wrap:anywhere; } .pair small { display:block; color:var(--soft); font-size:15px; line-height:1.4; } .pair button { min-height:44px; padding:6px 12px; font-size:15px; border-color:var(--line); flex:none; } .pair.ask { background:#fff6e0; margin:0 -10px; padding:12px 10px; border-radius:10px; }
+#partBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; background:#fff6e0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); } #partBar[hidden] { display:none; } #partBar p { margin:0; flex:1 1 220px; font-size:17px; line-height:1.3; overflow-wrap:anywhere; } #partBar span { color:var(--soft); white-space:nowrap; } #partBar button { min-height:44px; padding:8px 14px; font-size:16px; }
+#paKinds input { flex:none; } #paKinds small { display:block; color:var(--soft); font-size:15px; font-weight:400; line-height:1.35; }
+.orow { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); padding:8px 0; } .orow > span { width:1.6em; color:var(--soft); text-align:right; flex:none; } .orow strong { flex:1; min-width:0; overflow-wrap:anywhere; } .orow small { display:block; font-weight:400; color:var(--soft); font-size:15px; } .orow button { width:52px; min-height:48px; padding:0; font-size:22px; flex:none; } .orow button:disabled { opacity:.25; }
 /* the home page */
 main { position:relative; } main::before { content:""; position:absolute; z-index:-1; top:0; left:50%; width:100vw; height:620px; transform:translateX(-50%); background:radial-gradient(ellipse 90% 100% at 50% 0,#fdf0d3 0,rgba(253,240,211,0) 70%); }
 #sprig { display:block; width:min(300px,70%); margin:14px auto 0; } #sprig path { fill:none; stroke:#7fa39b; stroke-width:2; stroke-linecap:round; } #sprig .leaf { fill:#9dbdb4; stroke:none; } #sprig .bud { fill:var(--sun); }
@@ -265,7 +268,8 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
 </form></dialog>
 
 <section id="tree" aria-label="Family tree" hidden>
-  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><button id="tLock" class="main" hidden>Unlock</button><div id="tMore"><button id="tTour">Take a tour</button><button id="tCal">Calendar</button><button id="tMany">Add many</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div></div>
+  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><button id="tLock" class="main" hidden>Unlock</button><div id="tMore"><button id="tTour">Take a tour</button><button id="tPart">Show part</button><button id="tCal">Calendar</button><button id="tMany">Add many</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div></div>
+  <div id="partBar" hidden><p><strong id="paWhat"></strong> <span id="paN"></span></p><button id="paAll" class="main">Whole tree</button><button id="paEdit">Change</button><button id="paSave">Save or print</button><button id="paShare">Share</button></div>
   <div id="treeWrap"><div id="treePic"><div id="stage"></div></div><p id="tHint"></p><div id="zoom"><button id="zIn" aria-label="Closer">+</button><button id="zOut" aria-label="Farther">−</button><button id="zAll" aria-label="Show everyone">All</button></div>
     <div id="tour" hidden><h2 id="tuName"></h2><p id="tuSub"></p><p id="tuSay"></p><div class="row"><button id="tuBack">Back</button><button id="tuPause">Pause</button><button id="tuNext">Next</button><button id="tuStop">Stop</button><span id="tuN"></span></div></div></div>
   <div id="looseBox" hidden><h3 style="margin-top:0">Not connected yet: tap someone if you know how they fit</h3><div class="chips" id="loose"></div></div>
@@ -300,6 +304,7 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
 <dialog id="wires" aria-label="Connections"><div class="in"><h2>Fix a connection</h2><p>Disconnect what's wrong, then add it again the right way.</p><div id="wList"></div><div class="row"><button id="wX" class="main">Done</button></div></div></dialog>
 <dialog id="fix" aria-labelledby="fT"><div class="in"><h2 id="fT"></h2><textarea id="fBody" maxlength="500" style="min-height:120px" aria-labelledby="fT"></textarea><p class="err" id="fErr" role="alert"></p><div class="row"><button id="fSend" class="main">Send</button><button id="fX">Cancel</button></div></div></dialog>
 <dialog id="export" aria-labelledby="eH"><div class="in"><h2 id="eH">Save or print the tree</h2>
+  <p id="eWhat"></p><div class="row" style="margin-bottom:14px"><button id="ePart"></button><button id="eAll">Use the whole tree</button></div>
   <div class="row"><button id="ePng">Save as a picture</button><button id="ePdf">Print, or save as PDF</button><button id="eGed">Family tree file (GEDCOM)</button></div>
   <p class="soft" style="margin-top:14px">The family tree file is for importing into Ancestry, MyHeritage and similar sites.</p><p class="soft" id="eLoose" style="margin-top:10px"></p><p class="err" id="eErr" role="alert"></p><div class="row"><button id="eX" class="main">Close</button></div></div></dialog>
 <dialog id="many" aria-labelledby="mH"><form class="in" novalidate>
@@ -326,6 +331,19 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
   <p>These keep up by themselves as the family adds dates. Google can take a day. For Google, use a computer.</p>
   <div class="row"><button id="gFile">Download a file instead</button><button id="gCopy">Copy the calendar’s address</button></div>
   <p class="soft" style="margin-top:14px">The file doesn’t update. Anyone you give the address to can see these names and dates.</p></div></dialog>
+<dialog id="part" aria-labelledby="paH"><form class="in" novalidate>
+  <h2 id="paH">Show part of the tree</h2><p class="soft">This only changes what you see. Then you can save, print or share just that part.</p>
+  <h3>Whose family?</h3><div class="row"><button type="button" id="paWho" class="chip" aria-label="Whose family"></button></div>
+  <div id="paHow"><h3>Who to show</h3><div id="paKinds"></div>
+    <div id="paFarBox"><label for="paFar">How far</label><select id="paFar"><option value="">All generations</option><option value="1">1 generation</option><option value="2">2 generations</option><option value="3">3 generations</option><option value="4">4 generations</option></select></div>
+    <label class="check"><input type="checkbox" id="paMates"> Husbands, wives and partners too</label></div>
+  <div id="paOut"><h3>Left out</h3><div class="chips" id="paOutList"></div></div>
+  <p class="err" id="paFew" role="alert"></p><div class="row stick"><button id="paGo" class="main"></button><button type="button" id="paX">Cancel</button></div>
+</form></dialog>
+<dialog id="order" aria-labelledby="oH"><form class="in" novalidate>
+  <h2 id="oH"></h2><p class="soft">Oldest at the top. On the tree, the oldest is on the left. Everyone sees this order.</p><div id="oList"></div>
+  <p class="err" id="oErr" role="alert"></p><div class="row stick"><button id="oSave" class="main">Save</button><button type="button" id="oFlip">Flip</button><button type="button" id="oX">Cancel</button></div>
+</form></dialog>
 <dialog id="lock" aria-labelledby="lH"><form class="in" novalidate>
   <h2 id="lH">Family only</h2><p id="lSay"></p>
   <div id="lBox"><label for="lPass">Family password</label><input type="password" id="lPass" maxlength="100" autocomplete="current-password" autocapitalize="none"><label class="check"><input type="checkbox" id="lSee"> Show what I type</label></div>
@@ -354,8 +372,8 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
 <div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
-<script src="./dates.js?v=5"></script>
-<script src="./tree.js?v=5"></script>
+<script src="./dates.js?v=6"></script>
+<script src="./tree.js?v=6"></script>
 <script>
 'use strict';
 const API = 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book';
@@ -380,7 +398,7 @@ const WHY = {
   photo_too_big: 'That photo is too big.', not_a_photo: 'That file isn\'t a photo we can open.',
 };
 
-let k = '', tokens = [], admin = '', fam = '', famLink = false, data = null, busy = false;
+let k = '', tokens = [], admin = '', fam = '', famLink = false, seeText = '', data = null, busy = false;
 const link = (extra = '') => location.href.split('#')[0] + '#k=' + k + extra;
 
 function readLink() {
@@ -395,6 +413,7 @@ function readLink() {
   if (h.get('admin')) store.set(k + '.admin', admin);
   if (/^[0-9a-f]{64}$/.test(h.get('fam') || '')) { store.set(k + '.fam', h.get('fam')); famLink = true; }   // the family link opens the tree
   fam = store.get(k + '.fam') || '';
+  seeText = h.get('see') || '';   // a link to one part of the tree
   // Take private keys out of the address bar, so sharing the page never shares them
   history.replaceState(null, '', link());
 }
@@ -446,6 +465,7 @@ function render() {
   drawList();
   if (window.onTree) window.onTree();
   if (famLink && window.openLockDone) { famLink = false; openLockDone(); }
+  if (seeText && window.openLockDone) { const s = seeText; seeText = ''; openSeen(s); }
 }
 
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2.5 12 2.5 8.3 2.5 5.4 4.8 3.2 7.5 3.2c1.8 0 3.5 1 4.5 2.6 1-1.6 2.7-2.6 4.5-2.6 2.7 0 5 2.2 5 5.1 0 3.7-2.5 7.2-9.5 12.7z"/></svg>';
@@ -832,9 +852,10 @@ window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();
 </script>
-<script src="./treeui.js?v=5"></script>
-<script src="./gedcom.js?v=5"></script>
-<script src="./familyui.js?v=5"></script>
-<script src="./ownerui.js?v=5"></script>
+<script src="./treeui.js?v=6"></script>
+<script src="./partui.js?v=6"></script>
+<script src="./gedcom.js?v=6"></script>
+<script src="./familyui.js?v=6"></script>
+<script src="./ownerui.js?v=6"></script>
 </body>
 </html>

@@ -94,4 +94,4 @@ $('iGo').onclick = async () => {
   } catch (e) { $('iErr').textContent = e.message; }
   busy = false; if (imp) drawImport();
 };
-if (data) { window.onTree(); if (famLink) { famLink = false; openLockDone(); } }
+if (data) { window.onTree(); if (famLink) { famLink = false; openLockDone(); } if (seeText) { const s = seeText; seeText = ''; openSeen(s); } }

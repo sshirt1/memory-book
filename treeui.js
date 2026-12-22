@@ -37,10 +37,10 @@ let seen = new Map(), chosen = null, first = null;   // where everyone was last 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const memories = (id) => data.entries.filter((e) => e.person === id && !e.waiting);
 function drawTree() {
-  L = F.layout(T); first = data.people.length ? data.people[0].id : null;
+  shownTree(); L = F.layout(S); first = !data.people.length ? null : S.by.has(data.people[0].id) ? data.people[0].id : part.who || S.by.keys().next().value;
   const me = meId(), can = canTree(), box = $('stage'), before = seen;
   const line = new Set(first ? [first, ...T.mates.get(first).map((m) => m.id)].flatMap((x) => [...T.anc(x).keys()]) : []);   // the first couple and everyone above them
-  box.innerHTML = L.pos.size ? F.svg(T, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true, plus: (id) => !can || T.par.get(id).length ? '' : line.has(id) ? 'always' : 'later' }) : '';
+  box.innerHTML = L.pos.size ? F.svg(S, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true, plus: (id) => !can || T.par.get(id).length ? '' : line.has(id) ? 'always' : 'later' }) : '';
   seen = new Map(L.pos);
   const calm = still();
   for (const g of box.querySelectorAll('[data-plus]')) { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', 'Add parents of ' + per(g.dataset.plus).name); }
@@ -53,10 +53,11 @@ function drawTree() {
   }
   box.classList.toggle('grow', !calm && !before.size); box.classList.toggle('fade', !calm && !!before.size);
   $('tAdd').hidden = !can; $('tExport').hidden = !data.people.length; $('tMany').hidden = !can || !L.pos.size; $('tCal').hidden = !data.people.length || !data.fam; $('tExport').hidden ||= !data.fam; $('tLock').hidden = data.fam; $('tTour').hidden = L.pos.size < 3; $('tFind').hidden = data.people.length < 5;
+  drawPartBar();
   $('tMe').textContent = me ? 'You: ' + per(me).name.split(' ')[0] : 'Which one is me?';
   $('tHint').textContent = !data.people.length ? 'Nobody is on the tree yet.' : 'Tap anyone' + (me ? ' to see how they\'re related to you.' : ' to meet their family.');
   $('tHint').hidden = data.people.length > 0 && !!(chosen || tour);
-  $('looseBox').hidden = !L.loose.length;
+  $('looseBox').hidden = !L.loose.length || !!part;
   $('loose').replaceChildren(...L.loose.map((id) => chip(id, per(id).note)));
   if (wantFit && L.pos.size) { wantFit = false; fitTree(false); }
   if (chosen && !T.by.has(chosen)) chosen = null;
@@ -94,7 +95,7 @@ function frame(ids, id) {   // everyone on the way in one view, if they still ca
 function fitTree(slow = true) {
   const v = view(), all = Math.min(v.w / (size().w + 50), v.h / (size().h + 50)), up = size().h / 2 - 18;   // room for the + Parents buttons on top
   if (slow) return go(size().w / 2, up, Math.min(1.5, all));
-  const z = Math.min(1.5, Math.max(all, 0.45)), p = all >= 0.45 ? { x: size().w / 2, y: up } : mid(meId() || first) || mid([...L.pos.keys()][0]);   // names have to be readable at the start
+  const z = Math.min(1.5, Math.max(all, 0.45)), p = all >= 0.45 ? { x: size().w / 2, y: up } : mid(part && part.who || meId()) || mid(first) || mid([...L.pos.keys()][0]);   // names have to be readable at the start
   go(p.x, p.y, z * 0.8, 0); go(p.x, p.y, z, 1100);
 }
 const zoomBy = (f, px, py) => {   // px, py: the spot on the screen that stays put
@@ -226,6 +227,7 @@ function showPerson(id) {
   const T1 = { adopted: 'adopted', step: 'step', former: 'former' };
   const part = (name, list) => { if (!list.length) return; box.append(el('h3', '', name)); const r = el('div', 'chips'); r.append(...list.map((x) => chip(x.id, [T1[x.type], known(x.id)].filter(Boolean).join(', ')))); box.append(r); };
   part('Parents', T.par.get(id)); part('Married or partners', T.mates.get(id)); part('Brothers and sisters', F.siblings(T, id).map((x) => ({ id: x }))); part('Children', T.kids.get(id));
+  if (!L.pos.has(id) && F.layout(T).pos.has(id)) { const u = el('div', 'facts'), b = el('button', 'main', 'Show the whole tree'); u.append(el('p', '', 'They’re not in the part you’re looking at.')); b.type = 'button'; b.onclick = () => { wholeTree(); showPerson(id); }; u.append(b); box.append(u); }
   const mem = memories(id);
   if (mem.length) { box.append(el('h3', '', 'Memories they wrote')); for (const e of mem) box.append(el('p', 'mem', e.body || (e.audio ? 'A voice recording' : 'Photos'))); }
   const row = (...bs) => { const r = el('div', 'row'); r.append(...bs.filter(Boolean)); if (r.children.length) box.append(r); };
@@ -235,7 +237,10 @@ function showPerson(id) {
     row(btn('Children', () => openAdd('child', id)), btn('Husband, wife or partner', () => openAdd('partner', id)), btn(T.par.get(id).length ? 'Parent' : 'Parents', () => openAdd('parent', id)), btn('Brothers or sisters', () => openAdd('sibling', id)));
   }
   if (!data.fam) { const u = el('div', 'facts'); u.append(el('p', '', 'Only names show here. Photos, dates and stories are for the family.')); const b = el('button', 'main', 'Unlock'); b.type = 'button'; b.onclick = openLock; u.append(b); box.append(u); }
+  if (L.pos.size > 1) { box.append(el('h3', '', 'What you see')); row(btn('Show only their family', () => openPart(id)), L.pos.has(id) && btn('Leave them out of my view', () => leaveOut(id))); }
   box.append(el('h3', '', 'More'));
+  const sibs = [id, ...F.siblings(T, id)], kids = F.own(T.kids.get(id)).map((c) => c.id);
+  if (can) row(sibs.length > 1 && btn('Put brothers and sisters in age order', () => openOrder(sibs, per(id).name + '’s brothers and sisters')), kids.length > 1 && btn('Put children in age order', () => openOrder(kids, per(id).name + '’s children')));
   row(can && btn('Edit photo, birthday and more', () => openEditPerson(id), 'main'), meId() !== id && btn('This is me', () => { store.set(k + '.me', id); $('person').close(); window.onTree(); toast('Now everyone shows how they\'re related to you.'); }),
     data.book.open && !can && data.fam && btn('Suggest a correction', () => openFix(id)),
     can && data.links.some((l) => (l.a === id || l.b === id) && (l.mine || data.admin)) && btn('Fix a connection', () => openWires(id)),
@@ -411,18 +416,19 @@ $('nDlg').querySelector('form').onsubmit = async (ev) => {
 };
 
 // ---- exporting
-async function photosInside() {   // the picture has to carry its photos with it
+async function photosInside(X) {   // the picture has to carry its photos with it
   const m = new Map();
-  await Promise.all(data.people.filter((p) => p.photo).map(async (p) => {
+  await Promise.all([...X.by.values()].filter((p) => p.photo).map(async (p) => {
     try { const b = await (await fetch(p.photo)).blob(); m.set(p.id, await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); })); } catch { /* shows their initials instead */ }
   }));
   return m;
 }
 const treeTitle = () => 'Family tree: ' + data.book.title;
-async function treeSvg() { const ph = await photosInside(); return F.svg(T, F.layout(T), { start: data.people[0].id, title: treeTitle(), photo: (p) => ph.get(p.id), clip: 'x' }); }
+const outTitle = () => part && part.who ? partTitle(part) : treeTitle(), outName = () => part && part.who ? partTitle(part).normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '-').toLowerCase() : 'family-tree';
+async function treeSvg(X = S) { const ph = await photosInside(X); return F.svg(X, F.layout(X), { start: X.by.has(data.people[0].id) ? data.people[0].id : part && part.who, title: X === T ? treeTitle() : outTitle(), photo: (p) => ph.get(p.id), clip: 'x' }); }
 function give(blob, name) { const a = el('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 async function exporting(b, f) { const t = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…'; $('eErr').textContent = ''; try { await f(); } catch { $('eErr').textContent = 'That didn’t work. Please try again.'; } b.disabled = false; b.textContent = t; }
-$('tExport').onclick = () => { $('eErr').textContent = ''; const n = F.layout(T).loose.length; $('eLoose').hidden = !n; $('eLoose').textContent = n + (n === 1 ? ' person isn’t' : ' people aren’t') + ' connected yet, so they won’t be in the picture.'; $('export').showModal(); };
+$('tExport').onclick = () => { $('eErr').textContent = ''; const n = part ? 0 : F.layout(T).loose.length; $('eWhat').textContent = part ? (part.who ? partTitle(part) + ': ' : 'Only the part you’re looking at: ') + S.by.size + ' of ' + data.people.length + ' people.' : 'The whole tree: ' + data.people.length + ' people.'; $('eAll').hidden = !part; $('ePart').textContent = part ? 'Change part' : 'Choose just a part'; $('eLoose').hidden = !n; $('eLoose').textContent = n + (n === 1 ? ' person isn’t' : ' people aren’t') + ' connected yet, so they won’t be in the picture.'; $('export').showModal(); };
 $('eX').onclick = () => $('export').close();
 $('ePng').onclick = () => exporting($('ePng'), async () => {
   const s = await treeSvg(), im = new Image(), u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' }));
@@ -431,7 +437,7 @@ $('ePng').onclick = () => exporting($('ePng'), async () => {
     const w = im.naturalWidth, h = im.naturalHeight, z = Math.min(3, Math.sqrt(16e6 / (w * h)), 8000 / Math.max(w, h)), c = el('canvas');   // phones can't make bigger pictures
     c.width = Math.floor(w * z); c.height = Math.floor(h * z); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     const b = await new Promise((r) => c.toBlob(r, 'image/png')); if (!b) throw 0;
-    give(b, 'family-tree.png'); toast('The picture is in your downloads.');
+    give(b, outName() + '.png'); toast('The picture is in your downloads.');
   } finally { URL.revokeObjectURL(u); }
 });
 $('ePdf').onclick = () => exporting($('ePdf'), async () => {
@@ -442,6 +448,6 @@ $('ePdf').onclick = () => exporting($('ePdf'), async () => {
   window.addEventListener('afterprint', () => { st.remove(); document.body.classList.remove('treeSheet'); $('treeSheet').replaceChildren(); }, { once: true });
   $('export').close(); window.print();
 });
-$('eGed').onclick = () => exporting($('eGed'), async () => { give(new Blob([F.gedcom(T, treeTitle())], { type: 'application/octet-stream' }), 'family-tree.ged'); toast('The file is in your downloads.'); });
+$('eGed').onclick = () => exporting($('eGed'), async () => { give(new Blob([F.gedcom(S, outTitle())], { type: 'application/octet-stream' }), outName() + '.ged'); toast('The file is in your downloads.'); });
 // for the full backup
-window.treeFiles = async () => { if (!data.people.length) return []; const t = new TextEncoder(); return [{ name: 'family-tree.svg', bytes: t.encode(await treeSvg()) }, { name: 'family-tree.ged', bytes: t.encode(F.gedcom(T, treeTitle())) }, { name: 'family-dates.ics', bytes: t.encode(D.ics(treeTitle(), D.dates(data.people, data.links), today())) }]; };
+window.treeFiles = async () => { if (!data.people.length) return []; const t = new TextEncoder(); return [{ name: 'family-tree.svg', bytes: t.encode(await treeSvg(T)) }, { name: 'family-tree.ged', bytes: t.encode(F.gedcom(T, treeTitle())) }, { name: 'family-dates.ics', bytes: t.encode(D.ics(treeTitle(), D.dates(data.people, data.links), today())) }]; };

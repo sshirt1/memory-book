@@ -28,6 +28,16 @@ let seed = 7; const rnd = (n) => (seed = seed * 16807 % 2147483647) % n;
 const big = [P('r0'), P('r1')], bl = [wed('r0', 'r1')]; let couples = [['r0', 'r1']];
 for (let g = 0; g < 5; g++) { const nx = []; for (const [a, b] of couples) for (let i = 0, n = 1 + rnd(4); i < n; i++) { const c = 'p' + big.length; big.push(P(c)); bl.push(par(a, c), par(b, c)); if (rnd(4)) { const m = 'p' + big.length; big.push(P(m)); bl.push(wed(c, m)); nx.push([c, m]); if (!rnd(3)) { const q = 'p' + big.length; big.push(P(q)); bl.push(par(q, m)); } } } couples = nx; }
 const t0 = Date.now(), BT = F.index(big, bl); check(BT, 'big'); F.labels(BT, 'p5'); console.log(big.length + ' people laid out in ' + (Date.now() - t0) + ' ms');
+// brothers and sisters by age
+const inOrder = (T, l, name) => { for (const g of T.groups) for (const [i, s] of g.entries()) for (const t of g.slice(i + 1)) for (const a of s) for (const b of t) if (l.pos.get(a).y === l.pos.get(b).y) assert(l.pos.get(a).x < l.pos.get(b).x, name + ': ' + a + ' left of ' + b); };
+for (let round = 0; round < 6; round++) { const kin = new Map(); for (const x of bl) if (x.kind === 'parent') kin.set(x.a, [...(kin.get(x.a) || []), x.b]); const rank = new Map(); for (const ks of kin.values()) [...ks].sort(() => rnd(3) - 1).forEach((c, i) => { if (!rank.has(c)) rank.set(c, i + 1); });
+  const RT = F.index(big.map((p) => ({ ...p, rank: rank.get(p.id) || 0 })), bl); inOrder(RT, check(RT, 'ranked'), 'ranked'); }
+{ const set = (o) => F.index(people.map((p) => ({ ...p, ...o[p.id] })), links); for (const o of [{ Dan: { rank: 2 }, Ann: { rank: 1 } }, { Dan: { rank: 1 }, Ann: { rank: 2 } }, { Dan: { born: '1950' }, Ann: { born: '~1940' } }, { Me: { rank: 3 }, Bro: { rank: 1 }, Half: { rank: 2 } }]) { const x = set(o); assert(x.groups.length); inOrder(x, check(x, 'family by age'), 'family'); } assert.strictEqual(set({ Dan: { born: '1950' } }).groups.length, 0); }
+// parts
+const S = (who, o) => [...F.part(T, who, o)].sort().join();
+assert.strictEqual(S('Ann'), 'Al,Ann,Cou,CouKid,CouW'); assert.strictEqual(S('Ann', { far: 1, mates: false }), 'Ann,Cou'); assert.strictEqual(S('Dan', { kind: 'above', mates: false }), 'Dan,Ggpa,Gia,Gus'); assert.strictEqual(S('Cou', { kind: 'close', mates: false }), 'Al,Ann,Cou,CouKid,Gia,Gus');
+assert(S('Me', { kind: 'side' }).includes('GCousKid') && !S('Me', { kind: 'side' }).includes('HubMa'));
+const every = new Set(T.by.keys()), less = F.without(T, every, new Set(['Ann']), 'Gus'); assert(!less.has('Ann') && !less.has('CouKid') && !less.has('CouWMa') && less.has('Me') && less.has('Lone')); assert.strictEqual(F.without(T, every, new Set(['Lone']), 'Gus').size, every.size - 1);
 const g = F.gedcom(T, 'Test'); assert(g.startsWith('0 HEAD') && g.trim().endsWith('0 TRLR') && g.includes('2 PEDI adopted') && g.includes('1 DIV Y'));
 if (process.argv[2]) require('fs').writeFileSync(process.argv[2], F.svg(T, l, { labels: L, me: 'Me', title: 'Test family' }));
 console.log('all good');

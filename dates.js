@@ -47,15 +47,16 @@ globalThis.FamilyDates = (() => {
     while (line.length) { const x = line.pop(); mates(x).forEach((m) => out.add(m)); for (const l of links) if (l.kind === 'parent' && l.a === x && !line.includes(l.b) && !out.has('+' + l.b)) { out.add(l.b); out.add('+' + l.b); line.push(l.b); } }
     return new Set([...out].filter((x) => x[0] !== '+'));
   }
+  // kind: birthday, anniversary, yahrzeit, or memory (a birthday or anniversary of people who have all passed away)
   // Everything with a date: { key, kind, ids, title, note, md | heb }
   function dates(people, links, only) {
     const by = new Map(people.map((p) => [p.id, p])), out = [], has = (id) => !only || only.has(id);
     for (const p of people) {
       if (!has(p.id)) continue;
-      if (okDay(p.bday)) out.push({ key: p.id + '-birthday', kind: 'birthday', ids: [p.id], title: p.name + '’s birthday', note: p.passed ? 'In loving memory' : '', md: p.bday });
+      if (okDay(p.bday)) out.push({ key: p.id + '-birthday', kind: p.passed ? 'memory' : 'birthday', ids: [p.id], title: p.name + '’s birthday', note: p.passed ? 'In loving memory' : '', md: p.bday });
       const h = readHeb(p.yahrzeit); if (h) out.push({ key: p.id + '-yahrzeit', kind: 'yahrzeit', ids: [p.id], title: p.name + '’s yahrzeit', note: h.day + ' ' + h.month + '. Begins at sunset the evening before.' + (varies(h) ? ' Customs differ for this date, so check with your rabbi.' : ''), heb: h });
     }
-    for (const l of links) if (l.kind === 'partner' && l.type !== 'former' && okDay(l.day) && by.has(l.a) && by.has(l.b) && has(l.a) && has(l.b)) out.push({ key: l.id + '-anniversary', kind: 'anniversary', ids: [l.a, l.b], title: by.get(l.a).name + ' and ' + by.get(l.b).name + '’s anniversary', note: '', md: l.day });
+    for (const l of links) if (l.kind === 'partner' && l.type !== 'former' && okDay(l.day) && by.has(l.a) && by.has(l.b) && has(l.a) && has(l.b)) out.push({ key: l.id + '-anniversary', kind: by.get(l.a).passed && by.get(l.b).passed ? 'memory' : 'anniversary', ids: [l.a, l.b], title: by.get(l.a).name + ' and ' + by.get(l.b).name + '’s anniversary', note: '', md: l.day });
     return out;
   }
   // Each date between two days (counted from 1970), in order

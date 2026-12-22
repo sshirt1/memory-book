@@ -172,3 +172,17 @@ begin
 end $$;
 revoke all on function public.memory_snapshot(), public.memory_keep_old() from public, anon, authenticated;
 select cron.schedule('memory-book-nightly', '17 9 * * *', 'select public.memory_snapshot()');
+
+-- the family lock: the family link carries family_key; the password (hashed) gives it too
+alter table public.memory_books add column if not exists family_key text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+alter table public.memory_books add column if not exists family_pass text not null default '';
+create table if not exists public.memory_tries (id bigserial primary key, book_id uuid not null references public.memory_books (id) on delete cascade, at timestamptz not null default now());
+create index if not exists memory_tries_book on public.memory_tries (book_id, at);
+alter table public.memory_tries enable row level security;
+revoke all on public.memory_tries from anon, authenticated;
+grant all on public.memory_tries to service_role;
+grant usage on sequence public.memory_tries_id_seq to service_role;
+grant execute on function public.memory_snapshot() to service_role;
+-- years: only for people who have passed away, '~1881' means about 1881
+alter table public.memory_people drop constraint if exists memory_people_born_check, drop constraint if exists memory_people_died_check;
+alter table public.memory_people add constraint memory_people_born_check check (born ~ '^(~?[0-9]{4})?$'), add constraint memory_people_died_check check (died ~ '^(~?[0-9]{4})?$');

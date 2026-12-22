@@ -7,24 +7,27 @@
 // fam    = the family key: without it (or the owner's key) the tree is only names and who is related to whom.
 //          It comes from the family link, or from the family password through 'unlock'
 // acct   = the session of someone signed in to an account on this book (as good as the family key)
+// Some people are only for their side of the family (memory_people.seen). EVERY action that reads or changes people goes through
+// world(): someone hidden from the asker must look exactly as if they weren't there.
 // admin  = the owner's key: can change, approve or remove anything, and edit the book's own settings
 //
 // POST JSON { action: 'list' | 'save' | 'delete' | 'photo_delete' | 'caption' | 'audio_delete' | 'heart' | 'approve' |
 //             'tree_add' | 'person_save' | 'person_delete' | 'person_photo_delete' | 'link_delete' | 'person_hide' | 'dates_save' | 'tree_import' | 'unlock' | 'family_password' | 'family_reset' | 'fix' | 'fix_done' | 'tree_merge' |
-//             'account_new' | 'account_in' | 'account_out' | 'account_prefs' | 'account_password' | 'account_delete' | 'account_reset' | 'account_remove' | 'device_add' | 'device_off' | 'device_test' |
+//             'account_new' | 'account_in' | 'account_out' | 'account_prefs' | 'account_password' | 'account_delete' | 'account_reset' | 'account_remove' | 'account_me' | 'account_view' | 'account_is' | 'seen_save' | 'device_add' | 'device_off' | 'device_test' |
 //             'book' | 'cover_delete', k, tokens, admin, ... }
-// GET  ?cal=<the book's calendar key>&of=<person: only their branch>&mem=1 (birthdays and anniversaries of those who passed, too) → the family calendar, for calendar apps
+// GET  ?cal=<the book's calendar key, or an account's>&mine=1 (that account's own family)&me=&far=&add=&hide= (somebody's family, see kin.js)&of=<person: only their branch>&mem=1 (birthdays and anniversaries of those who passed, too) → the family calendar, for calendar apps
 // POST form  meta = JSON { action: 'photo' | 'audio' | 'cover' | 'person_photo', k, tokens, admin, entry, id }, file = a JPEG or a recording
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { pushHost, pushKeys, send } from './push.ts';
 import '../../../dates.js';
+import '../../../kin.js';
 
-const D = (globalThis as any).FamilyDates;
+const D = (globalThis as any).FamilyDates, K = (globalThis as any).FamilyKin;
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const BUCKET = 'memory-book';
-const MAX = { entries: 1500, perAuthor: 60, photosPerEntry: 6, photos: 1500, recordings: 200, people: 1000, links: 4000, peoplePerAuthor: 500, atOnce: 80, fixes: 300, hearts: 2000, perMinute: 60, bytes: 3 * 1024 * 1024, audio: 6 * 1024 * 1024 };
+const MAX = { entries: 1500, perAuthor: 60, photosPerEntry: 6, photos: 1500, recordings: 200, people: 3000, links: 12000, peoplePerAuthor: 500, atOnce: 80, fixes: 300, hearts: 2000, perMinute: 60, bytes: 3 * 1024 * 1024, audio: 6 * 1024 * 1024 };
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
@@ -71,23 +74,33 @@ const all = async (page: (from: number, to: number) => PromiseLike<{ data: any[]
 const cleanPrefs = (p: any) => {
   const zone = (z: unknown) => { try { new Intl.DateTimeFormat('en', { timeZone: String(z) }); return String(z).slice(0, 60); } catch { return 'America/New_York'; } };
   const days = (Array.isArray(p?.when) ? p.when : [0]).filter((n: unknown) => [0, 1, 7].includes(n as number)), hour = Number(p?.hour);
-  return { birthday: p?.birthday !== false, anniversary: p?.anniversary !== false, yahrzeit: p?.yahrzeit !== false, memory: p?.memory === true, when: [...new Set(days.length ? days : [0])].sort(),
+  return { birthday: p?.birthday !== false, anniversary: p?.anniversary !== false, yahrzeit: p?.yahrzeit !== false, memory: p?.memory === true, all: p?.all === true, when: [...new Set(days.length ? days : [0])].sort(),
     hour: Number.isInteger(hour) && hour >= 5 && hour <= 21 ? hour : 9, tz: zone(p?.tz),
     who: (Array.isArray(p?.who) ? p.who : []).filter((x: any) => typeof x?.id === 'string' && UUID.test(x.id)).slice(0, 100).map((x: any) => ({ id: x.id, family: x.family === true })) };
 };
+// The part of the tree someone wants to see: how far out, and who they added or left out
+const cleanView = (v: any) => {
+  const ids = (l: any) => [...new Set((Array.isArray(l) ? l : []).filter((x: unknown) => typeof x === 'string' && UUID.test(x)))].slice(0, 200);
+  return { far: [1, 2, 3].includes(v?.far) ? v.far : 2, add: ids(v?.add), hide: ids(v?.hide) };
+};
+const GRAPH = 'id, name, passed, bday, yahrzeit, seen, keeper';
+const graphOf = (book: string) => Promise.all([
+  all((a, b) => db.from('memory_people').select(GRAPH).eq('book_id', book).order('id').range(a, b)),
+  all((a, b) => db.from('memory_links').select('id, kind, type, a, b, day').eq('book_id', book).order('id').range(a, b))]);
+const accountSees = (G: any, people: any[], c: any) => K.visible(G, people, { fam: true, acct: c.id, person: c.person_ok && c.person_id });
+const only = (see: Set<string>, people: any[], links: any[]) => [people.filter((p) => see.has(p.id)), links.filter((l) => see.has(l.a) && see.has(l.b))];
 // Runs every hour: one alert a day at most, at the hour each person picked, about nothing but dates on the calendar
 async function alertsDue(secret: unknown) {
   if (typeof secret !== 'string' || secret !== (await pushKeys(db)).due_secret) throw new Stop('not_owner', 403);
-  const accounts = await all((a, b) => db.from('memory_accounts').select('id, book_id, fam_key, prefs, memory_devices!inner(endpoint, p256dh, auth), memory_books!inner(family_key)').order('id').range(a, b));
+  const accounts = await all((a, b) => db.from('memory_accounts').select('id, book_id, fam_key, prefs, person_id, person_ok, view, memory_devices!inner(endpoint, p256dh, auth), memory_books!inner(family_key)').order('id').range(a, b));
   const books = new Map<string, any[]>(); let sent = 0;
   for (const c of accounts) {
     if (c.fam_key !== c.memory_books.family_key) continue;
     const p = cleanPrefs(c.prefs), t = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: p.tz, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, +x.value]));
     if (t.hour < p.hour || t.hour > p.hour + 3) continue;   // a few hours late is still fine, the next night isn't
-    if (!books.has(c.book_id)) books.set(c.book_id, await Promise.all([
-      all((a, b) => db.from('memory_people').select('id, name, passed, bday, yahrzeit').eq('book_id', c.book_id).order('id').range(a, b)),
-      all((a, b) => db.from('memory_links').select('id, kind, type, a, b, day').eq('book_id', c.book_id).order('id').range(a, b))]));
-    const [people, links] = books.get(c.book_id)!, today = Math.floor(Date.UTC(t.year, t.month - 1, t.day) / D.DAY), say = D.alert(people, links, p, today);
+    if (!books.has(c.book_id)) { const [people, links] = await graphOf(c.book_id); books.set(c.book_id, [people, links, K.graph(people, links)]); }
+    const [every, wires, G] = books.get(c.book_id)!, today = Math.floor(Date.UTC(t.year, t.month - 1, t.day) / D.DAY), see = accountSees(G, every, c), [people, links] = only(see, every, wires);
+    const say = D.alert(people, links, p, today, !p.all && c.person_id && see.has(c.person_id) ? K.near(K.graph(people, links), c.person_id, cleanView(c.view)) : null);
     if (!say) continue;
     const day = new Date(today * D.DAY).toISOString().slice(0, 10), r = await db.from('memory_alerted').insert({ account_id: c.id, day });
     if (r.error) { if (r.error.code === '23505') continue; throw r.error; }   // already sent today
@@ -120,7 +133,7 @@ async function handle(req: Request) {
   // Someone signed in to their account on this book. After "Lock everyone out" it works again once they have the new family link
   let acct: any = null;
   if (typeof m.acct === 'string' && /^[0-9a-f]{64}$/.test(m.acct)) {
-    const s = must(await db.from('memory_sessions').select('hash, memory_accounts!inner(id, book_id, name, pass, fam_key, prefs)').eq('hash', await sha(m.acct)).eq('memory_accounts.book_id', book.id).maybeSingle()) as any;
+    const s = must(await db.from('memory_sessions').select('hash, memory_accounts!inner(id, book_id, name, pass, fam_key, prefs, person_id, person_ok, view, cal_key)').eq('hash', await sha(m.acct)).eq('memory_accounts.book_id', book.id).maybeSingle()) as any;
     acct = s?.memory_accounts || null;
     if (acct && acct.fam_key !== book.family_key) { if (famKey) must(await db.from('memory_accounts').update({ fam_key: book.family_key }).eq('id', acct.id)); else acct = null; }
   }
@@ -168,10 +181,35 @@ async function handle(req: Request) {
 
   // ---- family tree
   const needTree = () => { needOpen(); if (!fam) throw new Stop('tree_locked', 403); if (!book.tree_open && !admin) throw new Stop('tree_closed', 403); };
+  // The whole tree, and which people whoever is asking may see. Read once per request
+  let read: any = null;
+  const world = async () => {
+    if (read) return read;
+    const [people, links] = await Promise.all([all((a, b) => db.from('memory_people').select('*').eq('book_id', book.id).order('created_at').order('id').range(a, b)), allLinks()]), G = K.graph(people, links);
+    return read = { people, links, G, by: new Map(people.map((p) => [p.id, p])), see: K.visible(G, people, { all: admin, fam, acct: acct?.id, person: acct?.person_ok && acct.person_id }) };
+  };
+  // Who may change who sees someone: 2 = anything (the owner, or the account that keeps them), 1 = a confirmed relative may keep an in-law family to its side, 0 = no
+  const rights = async () => {
+    const { people, G, see } = await world(), kin = acct?.person_ok && acct.person_id ? K.kin(G, acct.person_id) : new Set(), main = people.length ? K.main(G, people[0].id) : new Set();
+    return (p: any) => admin || (acct && p.keeper === acct.id) ? 2 : see.has(p.id) && kin.has(p.id) && !main.has(p.id) ? 1 : 0;
+  };
+  // What to write for new people. 'auto': the family the book is about is for everyone, other families are for their side. Without an account it's always everyone
+  const place = (fresh: any[], add: any[], w: any, want: unknown, loose: string) => {
+    if (want !== undefined && !['auto', '', 'me'].includes(want as string)) throw new Stop('bad_request');
+    if (!acct && !admin || want === '') { for (const p of fresh) Object.assign(p, { seen: '', keeper: acct?.id || null }); return 0; }
+    const every = [...w.people, ...fresh], G = K.graph(every, [...w.links, ...add]), main = every.length ? K.main(G, every[0].id) : new Set(); let n = 0;
+    for (const p of fresh) { p.seen = want === 'me' ? 'me' : main.has(p.id) ? '' : G.all.get(p.id).length ? 'side' : loose; p.keeper = acct?.id || null; if (p.seen) n++; }
+    return n;
+  };
+  // Connecting two families mustn't quietly show one side's private people to the other
+  const guardPrivate = (w: any, fresh: any[], add: any[]) => {
+    if (admin) return; const hidden = w.people.filter((p: any) => p.seen === 'side' && !w.see.has(p.id)).map((p: any) => p.id);
+    if (hidden.length && new Set(add.flatMap((l: any) => [l.a, l.b]).filter((x: string) => w.by.has(x))).size > 1 && K.opens(w.people, fresh, w.links, [...w.links, ...add], hidden)) throw new Stop('private_link', 403);
+  };
   const person = async (id: unknown) => {
     if (typeof id !== 'string' || !UUID.test(id)) throw new Stop('bad_request');
     const p = must(await db.from('memory_people').select('*').eq('id', id).eq('book_id', book.id).maybeSingle()) as any;
-    if (!p) throw new Stop('gone_person', 404);
+    if (!p || (p.seen && !(await world()).see.has(p.id))) throw new Stop('gone_person', 404);
     return p;
   };
   const myPerson = async (id: unknown) => {
@@ -217,24 +255,25 @@ async function handle(req: Request) {
 
   switch (m.action) {
     case 'list': {
-      const [people, links, fixes] = await Promise.all([
-        all((a, b) => db.from('memory_people').select('*').eq('book_id', book.id).order('created_at').order('id').range(a, b)),
-        allLinks(),
+      const [w, may, fixes] = await Promise.all([
+        world(), rights(),
         admin ? all((a, b) => db.from('memory_fixes').select('id, person_id, who, body').eq('book_id', book.id).order('created_at').order('id').range(a, b)) : [],
       ]);
+      const { see } = w, [people, links] = only(see, w.people, w.links), more = new Map<string, string>();   // more: relatives here are kept to their side
+      if (fam) for (const l of w.links) if (see.has(l.a) !== see.has(l.b)) { const [on, off] = see.has(l.a) ? [l.a, l.b] : [l.b, l.a]; if (w.by.get(off)?.seen === 'side') more.set(on, l.kind === 'parent' && on === l.b || more.get(on) === 'up' ? 'up' : 'more'); }
       const rows = await all((a, b) => db.from('memory_entries')
         .select('id, author_hash, name, relation, body, created_at, person_id, approved, audio_path, audio_secs, memory_photos(id, path, caption, created_at), memory_hearts(who_hash)')
         .eq('book_id', book.id).order('created_at', { ascending: false }).order('id').range(a, b));
       return {
         book: { title: book.title, intro: book.intro, open: book.open, approve: book.approve, cover: book.cover_path && url(book.cover_path), treeOpen: book.tree_open, ...(fam && { cal: book.cal_key }), hasPass: !!book.family_pass, ...(admin && { fam: book.family_key }) },
         admin, fam,
-        ...(acct && { me: { name: acct.name, prefs: cleanPrefs(acct.prefs), push: (await pushKeys(db)).public_key, devices: await many(db.from('memory_devices').select('endpoint', { count: 'exact', head: true }).eq('account_id', acct.id)) } }),
-        ...(admin && { accounts: (await all((a, b) => db.from('memory_accounts').select('id, name, memory_devices(count)').eq('book_id', book.id).order('name').order('id').range(a, b))).map((x: any) => ({ id: x.id, name: x.name, devices: x.memory_devices[0]?.count || 0 })) }),
-        people: people.map((p) => !fam ? { id: p.id, name: p.name, rank: p.rank, maiden: '', nick: '', sex: '', passed: false, born: '', died: '', bday: '', yahrzeit: '', note: '', photo: null, mine: false } : ({ id: p.id, name: p.name, rank: p.rank, maiden: p.maiden, nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, bday: p.bday, yahrzeit: p.yahrzeit, note: p.note, photo: p.photo_path && url(p.photo_path), mine: mine.includes(p.author_hash) })),
+        ...(acct && { me: { id: acct.id, person: see.has(acct.person_id) ? acct.person_id : null, ok: !!acct.person_id && acct.person_ok, view: cleanView(acct.view), cal: acct.cal_key, name: acct.name, prefs: cleanPrefs(acct.prefs), push: (await pushKeys(db)).public_key, devices: await many(db.from('memory_devices').select('endpoint', { count: 'exact', head: true }).eq('account_id', acct.id)) } }),
+        ...(admin && { accounts: (await all((a, b) => db.from('memory_accounts').select('id, name, person_id, person_ok, memory_devices(count)').eq('book_id', book.id).order('name').order('id').range(a, b))).map((x: any) => ({ id: x.id, name: x.name, person: x.person_id, ok: !!x.person_id && x.person_ok, devices: x.memory_devices[0]?.count || 0 })) }),
+        people: people.map((p) => !fam ? { id: p.id, name: p.name, rank: p.rank, maiden: '', nick: '', sex: '', passed: false, born: '', died: '', bday: '', yahrzeit: '', note: '', photo: null, mine: false } : ({ id: p.id, ...(p.seen && { seen: p.seen }), ...(more.has(p.id) && { more: more.get(p.id) }), may: may(p), name: p.name, rank: p.rank, maiden: p.maiden, nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, bday: p.bday, yahrzeit: p.yahrzeit, note: p.note, photo: p.photo_path && url(p.photo_path), mine: mine.includes(p.author_hash) })),
         links: links.map((l) => ({ id: l.id, kind: l.kind, type: l.type, a: l.a, b: l.b, day: fam ? l.day : '', mine: fam && mine.includes(l.author_hash) })),
         ...(admin && { fixes: fixes.map((f: any) => ({ id: f.id, person: f.person_id, who: f.who, body: f.body })) }),
         entries: rows.filter((e) => e.approved || admin || mine.includes(e.author_hash)).map((e) => ({
-          id: e.id, name: e.name, relation: e.relation, body: e.body, at: e.created_at, person: e.person_id, mine: mine.includes(e.author_hash), waiting: !e.approved,
+          id: e.id, name: e.name, relation: e.relation, body: e.body, at: e.created_at, person: see.has(e.person_id) ? e.person_id : null, mine: mine.includes(e.author_hash), waiting: !e.approved,
           hearts: e.memory_hearts.length, hearted: e.memory_hearts.some((h: any) => mine.includes(h.who_hash)),
           audio: e.audio_path && { url: url(e.audio_path), secs: e.audio_secs },
           photos: e.memory_photos.sort((a: any, b: any) => a.created_at < b.created_at ? -1 : 1).map((p: any) => ({ id: p.id, url: url(p.path), caption: p.caption })),
@@ -364,19 +403,31 @@ async function handle(req: Request) {
         const day = l.kind === 'partner' && l.day ? l.day : ''; if (day && !D.okDay(day)) throw new Stop('bad_date');
         return { id: l.id, book_id: book.id, author_hash: mine[0], kind: l.kind, type: l.type, a, b, day };
       });
-      const [have, old] = await Promise.all([all((a, b) => db.from('memory_people').select('id, author_hash, created_at').eq('book_id', book.id).order('id').range(a, b)), allLinks()]);
-      const known = new Set([...have.map((p) => p.id), ...rows.map((p: any) => p.id)]);
+      const w = await world(), have = w.people, old = w.links;
+      if (rows.some((p: any) => w.by.has(p.id) && !w.see.has(p.id))) throw new Stop('bad_request');
+      const known = new Set([...w.see, ...rows.map((p: any) => p.id)]);
       if (wires.some((l: any) => !known.has(l.a) || !known.has(l.b))) throw new Stop('gone_person', 404);
-      const fresh = rows.filter((p: any) => !have.some((h) => h.id === p.id));   // the rest did arrive on the first try
-      const add = wires.filter((l: any) => !old.some((o) => o.id === l.id || (o.kind === l.kind && o.a === l.a && o.b === l.b)));
-      const his = have.filter((h) => mine.includes(h.author_hash));
+      const fresh = rows.filter((p: any) => !w.by.has(p.id));   // the rest did arrive on the first try
+      const add = wires.filter((l: any) => !old.some((o: any) => o.id === l.id || (o.kind === l.kind && o.a === l.a && o.b === l.b)));
+      const his = have.filter((h: any) => mine.includes(h.author_hash));
       if (have.length + fresh.length > MAX.people || old.length + add.length > MAX.links || (!admin && his.length + fresh.length > MAX.peoplePerAuthor)) throw new Stop('full_tree');
       if (add.some((l: any) => l.kind === 'parent') && loops([...old, ...add])) throw new Stop('loop');
+      guardPrivate(w, fresh, add); const side = place(fresh, add, w, m.seen, '');
       if (fresh.length) must(await db.from('memory_people').insert(fresh));
       if (add.length) {
         const r = await db.from('memory_links').insert(add);
         if (r.error) { if (fresh.length) await db.from('memory_people').delete().in('id', fresh.map((p: any) => p.id)); throw r.error; }
       }
+      return { ok: true, side };
+    }
+    case 'seen_save': {   // { ids, seen }: who can see these people
+      needTree(); if (!acct && !admin) throw new Stop('sign_in', 403);
+      const ids = Array.isArray(m.ids) ? m.ids : [], w = await world(), may = await rights();
+      if (!ids.length || ids.length > MAX.people || !['', 'side', 'me'].includes(m.seen)) throw new Stop('bad_request');
+      const list = ids.map((id: string) => { const p = w.see.has(id) && w.by.get(id); if (!p) throw new Stop('gone_person', 404); const n = may(p); if (n < 2 && !(n === 1 && m.seen === 'side')) throw new Stop('not_yours_person', 403); return p; });
+      // whoever makes someone private can undo it later
+      for (const [who, set] of [[list.filter((p: any) => p.keeper || !acct), {}], [list.filter((p: any) => !p.keeper && acct), { keeper: acct?.id }]] as [any[], any][])
+        for (let i = 0; i < who.length; i += 100) must(await db.from('memory_people').update({ seen: m.seen, ...set }).in('id', who.slice(i, i + 100).map((p) => p.id)).eq('book_id', book.id));
       return { ok: true };
     }
     case 'person_save': {   // anyone the owner lets in can fill in details for anyone (memory_undo keeps what was there)
@@ -402,6 +453,8 @@ async function handle(req: Request) {
       const people = Array.isArray(m.people) ? m.people : [], links = Array.isArray(m.links) ? m.links : [];
       if ((!mine.length && !admin) || people.length + links.length > 300 || !(people.length + links.length)) throw new Stop('bad_request');
       if (![...people, ...links].every((x: any) => typeof x?.id === 'string' && UUID.test(x.id))) throw new Stop('bad_request');
+      const w = await world(), wire = new Map(w.links.map((l: any) => [l.id, l]));
+      if (people.some((x: any) => !w.see.has(x.id)) || links.some((x: any) => { const l: any = wire.get(x.id); return !l || !w.see.has(l.a) || !w.see.has(l.b); })) throw new Stop('gone_person', 404);
       const jobs = [
         ...people.map((x: any) => { const o = when(x); if (!Object.keys(o).length) throw new Stop('bad_request'); return () => db.from('memory_people').update({ ...o, ...(o.yahrzeit && { passed: true }) }).eq('id', x.id).eq('book_id', book.id); }),
         ...links.map((x: any) => { if (x.day !== '' && !D.okDay(x.day)) throw new Stop('bad_date'); return () => db.from('memory_links').update({ day: x.day }).eq('id', x.id).eq('book_id', book.id).eq('kind', 'partner'); }),
@@ -413,6 +466,7 @@ async function handle(req: Request) {
       needTree();
       const ids = Array.isArray(m.ids) ? m.ids : [];
       if ((!mine.length && !admin) || ids.length < 2 || ids.length > 100 || new Set(ids).size !== ids.length || !ids.every((x: any) => typeof x === 'string' && UUID.test(x))) throw new Stop('bad_request');
+      const { see } = await world(); if (ids.some((x: string) => !see.has(x))) throw new Stop('gone_person', 404);
       for (let i = 0; i < ids.length; i += 10) for (const r of await Promise.all(ids.slice(i, i + 10).map((id: string, n: number) => db.from('memory_people').update({ rank: i + n + 1 }).eq('id', id).eq('book_id', book.id)))) must(r as any);
       return { ok: true };
     }
@@ -472,6 +526,14 @@ async function handle(req: Request) {
       return { ok: true };
     }
     case 'account_prefs': { needAcct(); must(await db.from('memory_accounts').update({ prefs: cleanPrefs(m.prefs) }).eq('id', acct.id)); return { ok: true }; }
+    case 'account_me': case 'account_is': {   // who an account is on the tree: they say so (account_me), and the owner confirms, changes or clears it (account_is)
+      if (m.action === 'account_is') needAdmin(); else needAcct();
+      const who = m.person === null ? null : (await person(m.person)).id, id = m.action === 'account_me' ? acct.id : m.id;
+      if (typeof id !== 'string' || !UUID.test(id)) throw new Stop('bad_request');
+      const ok = !!who && (admin || (acct.person_ok && acct.person_id === who));
+      must(await db.from('memory_accounts').update({ person_id: who, person_ok: ok }).eq('id', id).eq('book_id', book.id)); return { ok };
+    }
+    case 'account_view': { needAcct(); must(await db.from('memory_accounts').update({ view: cleanView(m.view) }).eq('id', acct.id)); return { ok: true }; }
     case 'account_password': {   // the other phones are signed out
       needAcct(); const pass = text(m.password, 100); if (pass.length < 6) throw new Stop('short_password');
       await guess(() => matches(text(m.old, 100), acct.pass));
@@ -510,10 +572,12 @@ async function handle(req: Request) {
       needAdmin();
       const o = { family_key: newKey(), cal_key: newKey() };
       must(await db.from('memory_books').update(o).eq('id', book.id));
+      const accts = await all((a, b) => db.from('memory_accounts').select('id').eq('book_id', book.id).order('id').range(a, b));
+      for (let i = 0; i < accts.length; i += 10) for (const r of await Promise.all(accts.slice(i, i + 10).map((a) => db.from('memory_accounts').update({ cal_key: newKey() }).eq('id', a.id)))) must(r as any);
       return { fam: o.family_key };
     }
     case 'tree_import': {   // from a family tree file: adds people and connections, and fills in only what is empty
-      needAdmin();
+      needTree(); if (!admin && !(acct?.person_ok && acct.person_id)) throw new Stop('need_ok', 403);   // the owner knows who they are
       const arr = (x: any, max: number) => { if (x !== undefined && (!Array.isArray(x) || x.length > max)) throw new Stop('bad_request'); return x || []; };
       const people = arr(m.people, MAX.people), fill = arr(m.fill, MAX.people), links = arr(m.links, MAX.links), days = arr(m.days, MAX.links), who = mine[0] || 'owner', ids = (x: any, ...f: string[]) => { if (!f.every((k) => typeof x?.[k] === 'string' && UUID.test(x[k]))) throw new Stop('bad_request'); };
       const rows = people.map((p: any) => { ids(p, 'id'); return { id: p.id, book_id: book.id, author_hash: who, born: '', died: '', bday: '', yahrzeit: '', ...facts(p) }; });
@@ -522,10 +586,10 @@ async function handle(req: Request) {
         const [a, b] = l.kind === 'partner' && l.a > l.b ? [l.b, l.a] : [l.a, l.b], day = l.kind === 'partner' && l.day ? l.day : ''; if (day && !D.okDay(day)) throw new Stop('bad_date');
         return { id: l.id, book_id: book.id, author_hash: who, kind: l.kind, type: l.type, a, b, day };
       });
-      const [have, old] = await Promise.all([all((a, b) => db.from('memory_people').select('*').eq('book_id', book.id).order('id').range(a, b)), allLinks()]);
-      const was = new Map(have.map((p) => [p.id, p])), known = new Set([...was.keys(), ...rows.map((p: any) => p.id)]);
+      const w = await world(), have = w.people, old = w.links; if (rows.some((p: any) => w.by.has(p.id) && !w.see.has(p.id))) throw new Stop('bad_request');
+      const was = new Map<string, any>(have.filter((p: any) => w.see.has(p.id)).map((p: any) => [p.id, p])), known = new Set([...was.keys(), ...rows.map((p: any) => p.id)]);
       if (wires.some((l: any) => !known.has(l.a) || !known.has(l.b))) throw new Stop('gone_person', 404);
-      const fresh = rows.filter((p: any) => !was.has(p.id)), add = wires.filter((l: any) => !old.some((o) => o.id === l.id || (o.kind === l.kind && o.a === l.a && o.b === l.b)));
+      const fresh = rows.filter((p: any) => !was.has(p.id)), add = wires.filter((l: any) => !old.some((o: any) => o.id === l.id || (o.kind === l.kind && o.a === l.a && o.b === l.b)));
       if (have.length + fresh.length > MAX.people || old.length + add.length > MAX.links) throw new Stop('full_tree');
       if (loops([...old, ...add])) throw new Stop('loop');
       const more: any[] = [];
@@ -535,13 +599,14 @@ async function handle(req: Request) {
         for (const k of ['maiden', 'nick', 'sex', 'passed', 'born', 'died', 'bday', 'yahrzeit', 'note']) if (!p[k] && f[k]) o[k] = f[k];
         if (Object.keys(o).length) more.push([p.id, o]);
       }
-      const gifts = days.filter((d: any) => { ids(d, 'id'); if (!D.okDay(d.day)) throw new Stop('bad_date'); return old.some((o) => o.id === d.id && o.kind === 'partner' && !o.day); });
+      const gifts = days.filter((d: any) => { ids(d, 'id'); if (!D.okDay(d.day)) throw new Stop('bad_date'); return old.some((o: any) => o.id === d.id && o.kind === 'partner' && !o.day && w.see.has(o.a) && w.see.has(o.b)); });
+      guardPrivate(w, fresh, add); const side = place(fresh, add, w, m.seen, 'side');
       must(await db.rpc('memory_snapshot'));   // a copy of everything first
       if (fresh.length) must(await db.from('memory_people').insert(fresh));
-      if (add.length) must(await db.from('memory_links').insert(add));
+      if (add.length) { const r = await db.from('memory_links').insert(add); if (r.error) { if (fresh.length) await db.from('memory_people').delete().in('id', fresh.slice(0, 300).map((p: any) => p.id)); throw r.error; } }
       const jobs = [...more.map(([id, o]) => () => db.from('memory_people').update(o).eq('id', id).eq('book_id', book.id)), ...gifts.map((d: any) => () => db.from('memory_links').update({ day: d.day }).eq('id', d.id).eq('book_id', book.id))];
       for (let i = 0; i < jobs.length; i += 10) for (const r of await Promise.all(jobs.slice(i, i + 10).map((f) => f()))) must(r as any);
-      return { ok: true, added: fresh.length, filled: more.length };
+      return { ok: true, added: fresh.length, filled: more.length, side };
     }
     case 'fix': {
       needOpen();
@@ -576,6 +641,7 @@ async function handle(req: Request) {
       if (keep.passed || gone.passed) Object.assign(fill, { passed: true, born: keep.born || gone.born, died: keep.died || gone.died });
       if (Object.keys(fill).length) must(await db.from('memory_people').update(fill).eq('id', keep.id));
       must(await db.from('memory_entries').update({ person_id: keep.id }).eq('person_id', gone.id));
+      must(await db.from('memory_accounts').update({ person_id: keep.id }).eq('person_id', gone.id));
       must(await db.from('memory_people').delete().eq('id', gone.id));
       if (gone.photo_path && fill.photo_path !== gone.photo_path) await removeFiles([gone.photo_path]);
       return { ok: true };
@@ -602,15 +668,18 @@ async function handle(req: Request) {
 async function calendar(q: URLSearchParams) {
   const key = q.get('cal') || '', of = q.get('of') || '';
   if (!/^[0-9a-f]{64}$/.test(key) || (of && !UUID.test(of))) throw new Stop('no_book', 404);
-  const book: any = must(await db.from('memory_books').select('id, title').eq('cal_key', key).maybeSingle());
-  if (!book) throw new Stop('no_book', 404);
-  const [people, links] = await Promise.all([
-    all((a, b) => db.from('memory_people').select('id, name, passed, bday, yahrzeit').eq('book_id', book.id).order('id').range(a, b)),
-    all((a, b) => db.from('memory_links').select('id, kind, type, a, b, day').eq('book_id', book.id).order('id').range(a, b)),
-  ]);
+  let book: any = must(await db.from('memory_books').select('id, title').eq('cal_key', key).maybeSingle()), acct: any = null;
+  if (!book) {
+    acct = must(await db.from('memory_accounts').select('id, fam_key, person_id, person_ok, view, memory_books!inner(id, title, family_key)').eq('cal_key', key).maybeSingle());
+    if (!acct || acct.fam_key !== acct.memory_books.family_key) throw new Stop('no_book', 404); book = acct.memory_books;
+  }
+  const [every, wires] = await graphOf(book.id), G = K.graph(every, wires), [people, links] = only(acct ? accountSees(G, every, acct) : K.visible(G, every, {}), every, wires);
   const who = people.find((p) => p.id === of); if (of && !who) throw new Stop('gone_person', 404);
-  const title = who ? `${who.name}’s family dates` : 'Family dates: ' + book.title;
-  return new Response(D.ics(title, D.dates(people, links, who && D.branch(links, of)).filter((e: any) => q.get('mem') || e.kind !== 'memory'), Math.floor(Date.now() / D.DAY)), { headers: {
+  const list = (f: string) => (q.get(f) || '').split(',').filter(Boolean), me = q.get('mine') ? acct?.person_id : q.get('me');   // the person's own family, as they set it up
+  const near = me && people.some((p) => p.id === me) ? K.near(K.graph(people, links), me, cleanView(q.get('mine') ? acct.view : { far: Number(q.get('far')), add: list('add'), hide: list('hide') })) : null;
+  if ((me || q.get('mine')) && !near) throw new Stop('gone_person', 404);
+  const title = who ? `${who.name}’s family dates` : near ? 'My family’s dates' : 'Family dates: ' + book.title;
+  return new Response(D.ics(title, D.dates(people, links, near || (who && D.branch(links, of))).filter((e: any) => q.get('mem') || e.kind !== 'memory'), Math.floor(Date.now() / D.DAY)), { headers: {
     ...CORS, 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': `${q.get('file') ? 'attachment' : 'inline'}; filename="family-dates.ics"` } });
 }
 

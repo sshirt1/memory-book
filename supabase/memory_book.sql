@@ -215,3 +215,15 @@ select cron.schedule('memory-book-alerts', '3 * * * *', $job$
   select net.http_post(url := 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book', headers := '{"Content-Type": "application/json"}'::jsonb,
     body := jsonb_build_object('action', 'alerts_due', 'secret', (select due_secret from public.memory_push_key where id = 1)), timeout_milliseconds := 60000);
 $job$);
+
+-- ---- 👪 each person's own view, and people kept to one side of the family (rules in kin.js)
+-- seen: '' everyone in the family, 'side' only relatives and their husbands and wives, 'me' only the account that keeps them (and the owner)
+alter table public.memory_people add column if not exists seen text not null default '' check (seen in ('', 'side', 'me'));
+alter table public.memory_people add column if not exists keeper uuid references public.memory_accounts (id) on delete set null;
+create index if not exists memory_people_keeper on public.memory_people (keeper);
+-- who an account is on the tree; it only opens private sides of the family once the owner confirmed it (person_ok)
+alter table public.memory_accounts add column if not exists person_id uuid references public.memory_people (id) on delete set null;
+alter table public.memory_accounts add column if not exists person_ok boolean not null default false;
+alter table public.memory_accounts add column if not exists view jsonb not null default '{"far": 2, "add": [], "hide": []}';
+alter table public.memory_accounts add column if not exists cal_key text not null unique default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+create index if not exists memory_accounts_person on public.memory_accounts (person_id);

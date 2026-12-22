@@ -70,8 +70,8 @@ globalThis.FamilyDates = (() => {
   }
   // The one alert somebody gets today (a day number), or null. p: { birthday, anniversary, yahrzeit, memory, when: [0, 1, 7] days ahead, who: [{ id, family }] }
   // A yahrzeit counts from the evening it begins, so there is time to light a candle.
-  function alert(people, links, p, today) {
-    const who = p.who.filter((w) => people.some((x) => x.id === w.id)), only = p.who.length ? new Set(who.flatMap((w) => w.family ? [...branch(links, w.id)] : [w.id])) : null, lines = [];
+  function alert(people, links, p, today, near) {   // near: only these people, when nobody is picked in p.who
+    const who = p.who.filter((w) => people.some((x) => x.id === w.id)), only = p.who.length ? new Set(who.flatMap((w) => w.family ? [...branch(links, w.id)] : [w.id])) : near || null, lines = [];
     const mine = dates(people, links).filter((e) => p[e.kind] && (!only || e.ids.some((id) => only.has(id))));
     for (const e of between(mine, today, today + 8)) {
       const eve = e.kind === 'yahrzeit', far = e.n - (eve ? 1 : 0) - today; if (!p.when.includes(far)) continue;

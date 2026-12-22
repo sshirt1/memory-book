@@ -26,6 +26,7 @@ button, .btn { font:600 18px/1.2 system-ui,-apple-system,sans-serif; min-height:
   background:var(--page); color:var(--deep); cursor:pointer; }
 button.main { background:var(--deep); color:#fff; }
 button.bad { border-color:var(--bad); color:var(--bad); }
+button { touch-action:manipulation; }
 button:disabled { opacity:.6; cursor:default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline:3px solid var(--sun); outline-offset:2px; }
 .big { width:100%; min-height:62px; font-size:20px; margin-top:28px; }
@@ -82,11 +83,35 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
 #tree { position:fixed; inset:0; display:flex; flex-direction:column; background:var(--bg); }
 .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:calc(10px + env(safe-area-inset-top)) 12px 6px; }
 .bar button { padding:10px 14px; min-height:48px; font-size:17px; } .bar h2 { margin:0; flex:1 1 auto; font-size:24px; }
-#tHint { margin:0; padding:0 14px 8px; color:var(--soft); font-size:16px; }
+#tHint { position:absolute; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); margin:0; padding:12px 20px; border-radius:26px; background:var(--ink); color:#fff; font-size:17px; text-align:center; pointer-events:none; }
+#tMore { display:flex; gap:8px; } @media (max-width:760px) { #tMore { flex:1 0 100%; overflow-x:auto; margin:0 -12px; padding:0 12px 4px; scrollbar-width:none; } #tMore button { flex:none; border-radius:24px; } }
+.top { display:flex; gap:16px; align-items:center; padding-right:44px; } .top .face { width:76px; height:76px; margin:0; flex:none; } .top > div { min-width:0; overflow-wrap:anywhere; }
 #treeWrap { position:relative; flex:1 1 0; min-height:0; }
-#treePic { position:absolute; inset:0; overflow:auto; border-top:1px solid var(--line); touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; display:flex; }
-#treePic svg { display:block; flex:none; margin:auto; } #treePic [data-id] { cursor:pointer; } #treePic [data-id]:focus-visible { outline:3px solid var(--sun); }
-#zoom { position:absolute; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); display:flex; gap:6px; } #zoom button { min-width:52px; padding:8px 12px; box-shadow:0 1px 5px rgba(0,0,0,.2); }
+#treePic { position:absolute; inset:0; overflow:hidden; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; background:radial-gradient(circle at 50% 0,#fff8e8 0,#f1f6f5 55%); } #treePic.drag { cursor:grabbing; }
+#stage { position:absolute; left:0; top:0; transform-origin:0 0; } #stage svg { display:block; overflow:visible; }
+#stage [data-id] { cursor:pointer; outline:none; transition:opacity .35s; } #stage [data-id]:focus-visible circle { stroke:var(--ink); stroke-width:4; }
+#stage .pop { transform-box:fill-box; transform-origin:50% 30%; transition:transform .3s cubic-bezier(.3,1.6,.5,1); } #stage .pick .pop { transform:scale(1.14); }
+#stage path, #stage .heart { transition:opacity .35s, stroke-width .3s; }
+#stage.lit [data-id]:not(.on) { opacity:.22; } #stage.lit [data-line]:not(.on), #stage.lit .heart:not(.on) { opacity:.13; }
+#stage path.way { stroke:var(--sun); stroke-opacity:1; stroke-width:7; }
+@media (hover:hover) { #stage [data-id]:hover .pop { transform:scale(1.08); } }
+@media (prefers-reduced-motion:no-preference) {
+  .pop.in { animation:popIn .6s cubic-bezier(.3,1.5,.5,1) backwards; animation-delay:calc(var(--g) * .28s + .1s); } .fade .pop.in { animation-delay:.35s; }
+  .grow path[pathLength] { stroke-dasharray:1; animation:draw .9s ease-out .25s backwards; } .grow .dash, .grow .heart, .fade path, .fade .heart { animation:fadeIn .8s ease-out .5s backwards; }
+  .grow path[pathLength].way, .fade path[pathLength].way, #stage path[pathLength].way { stroke-dasharray:.09 .05; animation:flow 1.6s linear infinite; }
+  .pulse { transform-box:fill-box; transform-origin:center; animation:pulse 2.6s ease-in-out infinite; }
+}
+@keyframes popIn { from { transform:scale(0); opacity:0; } } @keyframes draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } } @keyframes fadeIn { from { opacity:0; } }
+@keyframes flow { to { stroke-dashoffset:-.28; } } @keyframes pulse { 50% { transform:scale(1.07); opacity:.45; } }
+#zoom { position:absolute; right:12px; top:12px; display:flex; flex-direction:column; gap:8px; } #zoom button { width:52px; padding:0; border:0; border-radius:26px; box-shadow:0 2px 10px rgba(20,40,43,.18); }
+.touring #zoom { display:none; } body:has(#person[open]) #zoom { display:none; }
+#person { position:fixed; inset:auto 0 0 0; margin:0 auto; z-index:3; max-height:50dvh; overflow:auto; border-radius:22px 22px 0 0; box-shadow:0 -6px 30px rgba(20,40,43,.22); }
+@media (min-width:900px) { #person { inset:auto 16px 16px auto; width:400px; max-height:calc(100dvh - 120px); border-radius:18px; } }
+@media (prefers-reduced-motion:no-preference) { #person[open], #tour { animation:rise .35s cubic-bezier(.2,.9,.3,1); } } @keyframes rise { from { transform:translateY(40px); opacity:0; } }
+#pX { position:sticky; top:12px; float:right; z-index:1; width:48px; min-height:48px; padding:0; border:0; border-radius:24px; background:var(--bg); font-size:24px; margin:12px 12px 0 0; }
+.way button { border:0; background:none; min-height:36px; padding:2px 4px; text-decoration:underline; text-underline-offset:3px; font-size:17px; } p.way { margin:10px 0 0; line-height:1.9; } p.way span { color:var(--sun); font-weight:700; }
+#tour { position:absolute; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; background:var(--page); border-radius:22px; padding:18px 20px; box-shadow:0 6px 30px rgba(20,40,43,.22); text-align:center; }
+#tuName { margin:0; } #tuSub { margin:2px 0 0; color:var(--soft); } #tuSay { font:20px/1.45 var(--serif); margin:12px 0 0; overflow-wrap:anywhere; } #tour .row { justify-content:center; align-items:center; } #tour button { min-height:48px; padding:8px 16px; } #tuN { color:var(--soft); font-size:16px; }
 #looseBox { padding:10px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--page); max-height:26vh; overflow:auto; }
 h3 { font-size:17px; margin:20px 0 8px; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; } .chip { min-height:48px; padding:8px 14px; text-align:left; border-width:1.5px; border-color:var(--line); color:var(--ink); overflow-wrap:anywhere; } .chip small { display:block; font-weight:400; font-size:15px; color:var(--soft); }
@@ -205,14 +230,14 @@ h3 { font-size:17px; margin:20px 0 8px; }
 </form></dialog>
 
 <section id="tree" aria-label="Family tree" hidden>
-  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div>
-  <p id="tHint"></p>
-  <div id="treeWrap"><div id="treePic"></div><div id="zoom"><button id="zOut" aria-label="Smaller">−</button><button id="zIn" aria-label="Bigger">+</button><button id="zAll">Fit</button></div></div>
+  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><div id="tMore"><button id="tTour">Take a tour</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div></div>
+  <div id="treeWrap"><div id="treePic"><div id="stage"></div></div><p id="tHint"></p><div id="zoom"><button id="zIn" aria-label="Closer">+</button><button id="zOut" aria-label="Farther">−</button><button id="zAll" aria-label="Show everyone">All</button></div>
+    <div id="tour" hidden><h2 id="tuName"></h2><p id="tuSub"></p><p id="tuSay"></p><div class="row"><button id="tuBack">Back</button><button id="tuPause">Pause</button><button id="tuNext">Next</button><button id="tuStop">Stop</button><span id="tuN"></span></div></div></div>
   <div id="looseBox" hidden><h3 style="margin-top:0">Not connected yet: tap someone if you know how they fit</h3><div class="chips" id="loose"></div></div>
 </section>
 <div id="treeSheet"></div>
 
-<dialog id="person" aria-labelledby="pH"><div class="in"><div id="pBody"></div><div class="row"><button id="pX" class="main">Close</button></div></div></dialog>
+<dialog id="person" aria-labelledby="pH"><button id="pX" aria-label="Close">×</button><div class="in"><div id="pBody"></div></div></dialog>
 <dialog id="nDlg" aria-labelledby="nH"><form class="in" novalidate>
   <h2 id="nH"></h2>
   <div id="nPicked" class="note" hidden><strong id="nPickedName"></strong><div class="row"><button type="button" id="nUnpick">Someone else</button></div></div>
@@ -248,7 +273,7 @@ h3 { font-size:17px; margin:20px 0 8px; }
 <div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
-<script src="./tree.js"></script>
+<script src="./tree.js?v=2"></script>
 <script>
 'use strict';
 const API = 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book';
@@ -718,6 +743,6 @@ window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();
 </script>
-<script src="./treeui.js"></script>
+<script src="./treeui.js?v=2"></script>
 </body>
 </html>

@@ -20,6 +20,7 @@ const check = (T, name) => {
   return l;
 };
 const l = check(T, 'family'); assert.deepStrictEqual(l.loose, ['Lone']);
+assert.deepStrictEqual(F.path(T, 'Me', 'Al'), ['Me', 'Dan', 'Gus', 'Ann', 'Al']); assert.deepStrictEqual(F.path(T, 'Me', 'Lone'), []);
 check(F.index([], []), 'empty'); check(F.index([P('a'), P('b')], [wed('a', 'b')]), 'pair');
 check(F.index(['a', 'b', 'c', 'd'].map((x) => P(x)), [wed('a', 'b'), par('a', 'c'), wed('c', 'b'), par('b', 'd'), par('c', 'd')]), 'odd');
 F.layout(F.index([P('a'), P('b')], [par('a', 'b'), par('b', 'a')]));   // broken data must not hang

@@ -1,7 +1,7 @@
 'use strict';
 // 🌳 The family tree screen. Uses the page's own helpers (call, ask, toast, el, $, data...) and tree.js.
 const F = FamilyTree;
-let T = null, L = null, zoom = 1, addTo = null, picked = null, pPhoto = null, wantFit = true;
+let T = null, L = null, addTo = null, picked = null, pPhoto = null, wantFit = true;
 const per = (id) => T.by.get(id);
 const meId = () => { const id = store.get(k + '.me'); return T && T.by.has(id) ? id : null; };
 const canTree = () => data.admin || (data.book.open && data.book.treeOpen);
@@ -33,61 +33,152 @@ window.onTree = () => {   // after every load
   if (!$('tree').hidden) drawTree();
 };
 
+let seen = new Map(), chosen = null, first = null;   // where everyone was last time, who is picked, the couple it began with
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const memories = (id) => data.entries.filter((e) => e.person === id && !e.waiting);
 function drawTree() {
-  L = F.layout(T);
-  const me = meId(), can = canTree();
-  $('treePic').innerHTML = L.pos.size ? F.svg(T, L, { labels: labelsNow, me, photo: (p) => p.photo, clip: 's' }) : '';
-  $('treePic').hidden = !L.pos.size;
-  for (const g of $('treePic').querySelectorAll('[data-id]')) {
-    const p = per(g.dataset.id); g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', p.name + (known(p.id) ? ', ' + known(p.id) : ''));
+  L = F.layout(T); first = data.people.length ? data.people[0].id : null;
+  const me = meId(), can = canTree(), box = $('stage'), before = seen;
+  box.innerHTML = L.pos.size ? F.svg(T, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true }) : '';
+  seen = new Map(L.pos);
+  const calm = still();
+  for (const g of box.querySelectorAll('[data-id]')) {
+    const id = g.dataset.id, p = per(id), was = before.get(id), now = L.pos.get(id);
+    g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', p.name + (known(id) ? ', ' + known(id) : ''));
+    if (calm) continue;
+    if (!was) g.firstChild.classList.add('in');   // grows in: everyone at first, later only new people
+    else if (was.x !== now.x || was.y !== now.y) g.animate([{ transform: `translate(${was.x}px,${was.y}px)` }, { transform: `translate(${now.x}px,${now.y}px)` }], { duration: 700, easing: 'cubic-bezier(.3,.9,.3,1)' });
   }
-  $('tAdd').hidden = !can; $('tExport').hidden = !data.people.length;
-  $('tMe').textContent = me ? 'You: ' + per(me).name : 'Which one is me?';
-  $('tHint').textContent = !data.people.length ? 'Nobody is on the tree yet.' : (can ? 'Tap a person to see their family or add a relative.' : 'Tap a person to see their family.');
+  box.classList.toggle('grow', !calm && !before.size); box.classList.toggle('fade', !calm && !!before.size);
+  $('tAdd').hidden = !can; $('tExport').hidden = !data.people.length; $('tTour').hidden = L.pos.size < 3; $('tFind').hidden = data.people.length < 5;
+  $('tMe').textContent = me ? 'You: ' + per(me).name.split(' ')[0] : 'Which one is me?';
+  $('tHint').textContent = !data.people.length ? 'Nobody is on the tree yet.' : 'Tap anyone' + (me ? ' to see how they\'re related to you.' : ' to meet their family.');
+  $('tHint').hidden = data.people.length > 0 && !!(chosen || tour);
   $('looseBox').hidden = !L.loose.length;
   $('loose').replaceChildren(...L.loose.map((id) => chip(id, per(id).note)));
-  if (wantFit && L.pos.size) { wantFit = false; fitTree(); }
-  setZoom(zoom);
+  if (wantFit && L.pos.size) { wantFit = false; fitTree(false); }
+  if (chosen && !T.by.has(chosen)) chosen = null;
+  light(chosen);
 }
 function chip(id, sub) {
   const b = el('button', 'chip', per(id).name); b.type = 'button'; if (sub) b.append(el('small', '', sub));
   b.onclick = () => showPerson(id); return b;
 }
-const full = () => ({ w: L.w + 60, h: L.h + 60 });
-function setZoom(z, keep) {
-  const box = $('treePic'), s = box.querySelector('svg'); if (!s) return;
-  const old = zoom; zoom = Math.min(1.6, Math.max(0.12, z));
-  const cx = box.scrollLeft + box.clientWidth / 2, cy = box.scrollTop + box.clientHeight / 2;
-  s.setAttribute('width', full().w * zoom); s.setAttribute('height', full().h * zoom);
-  if (keep) { box.scrollLeft = cx * zoom / old - box.clientWidth / 2; box.scrollTop = cy * zoom / old - box.clientHeight / 2; }
+
+// ---- the camera: x and y are what part of the tree is in the middle, z is how close
+const cam = { x: 0, y: 0, z: 1 }; let fly = 0;
+const view = () => {   // the part of the screen the person card doesn't cover
+  const b = $('treePic'), d = $('person'), w = b.clientWidth, h = b.clientHeight; if (!d.open) return { w, h };
+  return innerWidth >= 900 ? { w: w - d.offsetWidth - 16, h } : { w, h: Math.max(170, h - Math.max(0, b.getBoundingClientRect().bottom - d.getBoundingClientRect().top)) };
+};
+const size = () => ({ w: L.w + 80, h: L.h + 80 });
+function show() { const v = view(); $('stage').style.transform = `translate(${v.w / 2 - cam.x * cam.z}px,${v.h / 2 - cam.y * cam.z}px) scale(${cam.z})`; }
+const clampZ = (z) => Math.min(2.2, Math.max(0.1, z));
+function go(x, y, z, ms = 650, glide = false) {
+  cancelAnimationFrame(fly); z = clampZ(z);
+  if (!ms || still()) { Object.assign(cam, { x, y, z }); show(); return; }
+  const a = { ...cam }, t0 = performance.now(), far = Math.hypot(x - a.x, y - a.y) * Math.min(a.z, z) / Math.max(300, innerWidth), dip = Math.min(0.45, Math.max(0, far - 0.8) * 0.3);   // far away: rise a little on the way
+  ms *= 1 + Math.min(1, far * 0.4);
+  const tick = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), e = glide ? 1 - (1 - p) ** 3 : p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; cam.x = a.x + (x - a.x) * e; cam.y = a.y + (y - a.y) * e; cam.z = (a.z + (z - a.z) * e) * (1 - dip * Math.sin(Math.PI * p)); show(); if (p < 1) fly = requestAnimationFrame(tick); };
+  fly = requestAnimationFrame(tick);
 }
-function fitTree() {
-  const box = $('treePic'), all = Math.min(box.clientWidth / full().w, box.clientHeight / full().h);
-  setZoom(Math.min(1, Math.max(all, innerWidth < 700 ? 0.7 : 0.6)));   // never so small that names can't be read
-  centerOn(meId() || [...L.pos.keys()][0]);
+const mid = (id) => { const p = L.pos.get(id); return p && { x: p.x + 40 + F.W / 2, y: p.y + 40 + F.H / 2 - 8 }; };
+function centerOn(id, z) { const p = mid(id); if (p) go(p.x, p.y, z || Math.max(cam.z, 0.9)); }
+function frame(ids, id) {   // everyone on the way in one view, if they still can be read; otherwise just the person
+  const c = ids.map(mid).filter(Boolean), v = view(), xs = c.map((p) => p.x), ys = c.map((p) => p.y), a = Math.min(...xs), b = Math.max(...xs), t = Math.min(...ys), u = Math.max(...ys);
+  const z = Math.min(1.25, (v.w - 24) / (b - a + F.W), (v.h - 16) / (u - t + F.H));
+  if (c.length > 1 && z >= 0.5) go((a + b) / 2, (t + u) / 2, z); else centerOn(id, Math.min(1.25, Math.max(cam.z, 0.9), (v.h - 8) / F.H));
 }
-function centerOn(id) {
-  const p = L.pos.get(id), box = $('treePic'); if (!p) return;
-  box.scrollLeft = (p.x + 30 + F.W / 2) * zoom - box.clientWidth / 2; box.scrollTop = (p.y + 30 + F.H / 2) * zoom - box.clientHeight / 2;
+function fitTree(slow = true) {
+  const v = view(), all = Math.min(v.w / size().w, v.h / size().h);
+  if (slow) return go(size().w / 2, size().h / 2, Math.min(1.5, all));
+  const z = Math.min(1.5, Math.max(all, 0.45)), p = all >= 0.45 ? { x: size().w / 2, y: size().h / 2 } : mid(meId() || first) || mid([...L.pos.keys()][0]);   // names have to be readable at the start
+  go(p.x, p.y, z * 0.8, 0); go(p.x, p.y, z, 1100);
 }
-$('zIn').onclick = () => setZoom(zoom * 1.3, true); $('zOut').onclick = () => setZoom(zoom / 1.3, true);
-$('zAll').onclick = () => { const b = $('treePic'); setZoom(Math.min(1, b.clientWidth / full().w, b.clientHeight / full().h)); };
-const tapped = (e) => { const g = e.target.closest && e.target.closest('[data-id]'); if (g) showPerson(g.dataset.id); };
-$('treePic').addEventListener('click', tapped);
-$('treePic').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapped(e); } });
-let pinch = null;   // two fingers zoom the tree, not the page
-$('treePic').addEventListener('touchstart', (e) => { if (e.touches.length === 2) pinch = { d: span(e), z: zoom }; }, { passive: true });
-$('treePic').addEventListener('touchmove', (e) => { if (pinch && e.touches.length === 2) { e.preventDefault(); setZoom(pinch.z * span(e) / pinch.d, true); } }, { passive: false });
-$('treePic').addEventListener('touchend', () => { pinch = null; });
-const span = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
+const zoomBy = (f, px, py) => {   // px, py: the spot on the screen that stays put
+  const v = view(), x = px === undefined ? 0 : px - v.w / 2, y = py === undefined ? 0 : py - v.h / 2, z = clampZ(cam.z * f);
+  return { x: cam.x + x / cam.z - x / z, y: cam.y + y / cam.z - y / z, z };
+};
+$('zIn').onclick = () => { const c = zoomBy(1.4); go(c.x, c.y, c.z, 250); }; $('zOut').onclick = () => { const c = zoomBy(1 / 1.4); go(c.x, c.y, c.z, 250); }; $('zAll').onclick = () => fitTree();
+const pts = new Map(); let hold = null;
+const pic = $('treePic'), where = (e) => { const r = pic.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+pic.addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('#zoom')) return;
+  cancelAnimationFrame(fly); pts.set(e.pointerId, where(e));
+  if (pts.size === 1) hold = { id: (e.target.closest('[data-id]') || { dataset: {} }).dataset.id, far: 0, vx: 0, vy: 0, t: e.timeStamp }; else if (hold) hold.far = 99;
+  try { pic.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
+});
+pic.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId) || !hold) return;
+  const was = pts.get(e.pointerId), now = where(e), dx = now.x - was.x, dy = now.y - was.y;
+  if (pts.size === 1) {
+    hold.far += Math.hypot(dx, dy); const dt = Math.max(1, e.timeStamp - hold.t); hold.t = e.timeStamp; hold.vx = hold.vx * 0.6 + dx / dt * 0.4; hold.vy = hold.vy * 0.6 + dy / dt * 0.4;
+    if (hold.far > 7) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; pic.classList.add('drag'); show(); }
+  } else {
+    const o = [...pts].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(was.x - o.x, was.y - o.y) || 1, d1 = Math.hypot(now.x - o.x, now.y - o.y) || 1;
+    cam.x -= dx / 2 / cam.z; cam.y -= dy / 2 / cam.z; Object.assign(cam, zoomBy(d1 / d0, (now.x + o.x) / 2, (now.y + o.y) / 2)); show();
+  }
+  pts.set(e.pointerId, now);
+});
+const lift = (e) => {
+  if (!pts.delete(e.pointerId) || pts.size || !hold) return;
+  const h = hold; hold = null; pic.classList.remove('drag');
+  if (h.far <= 7) { if (e.type !== 'pointerup') return; stopTour(); if (h.id) showPerson(h.id); else closePerson(); return; }
+  const fast = e.timeStamp - h.t < 60 && Math.hypot(h.vx, h.vy) > 0.25 && !still() ? 190 / cam.z : 0, lim = size();   // keeps gliding, but never off the tree
+  const x = Math.min(lim.w, Math.max(0, cam.x - h.vx * fast)), y = Math.min(lim.h, Math.max(0, cam.y - h.vy * fast));
+  if (x !== cam.x || y !== cam.y) go(x, y, cam.z, 550, true);
+};
+pic.addEventListener('pointerup', lift); pic.addEventListener('pointercancel', lift);
+pic.addEventListener('wheel', (e) => { e.preventDefault(); cancelAnimationFrame(fly); const p = where(e); Object.assign(cam, zoomBy(Math.exp(-Math.max(-80, Math.min(80, e.deltaMode ? e.deltaY * 20 : e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0025)), p.x, p.y)); show(); }, { passive: false });
+pic.addEventListener('keydown', (e) => { const g = e.target.closest('[data-id]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showPerson(g.dataset.id); } });
+pic.addEventListener('focusin', (e) => { pic.scrollLeft = pic.scrollTop = 0; const g = e.target.closest('[data-id]'); if (g && g.matches(':focus-visible')) centerOn(g.dataset.id); });
+new ResizeObserver(() => { if (!$('tree').hidden && L) show(); }).observe(pic);
+
+// ---- lighting up one person: the way from you to them, or their closest family
+function wayTo(id) { const me = meId(); return me && me !== id ? F.path(T, me, id) : []; }
+function light(id) {
+  const st = $('stage'), way = id ? wayTo(id) : [], close = new Set(id ? [id, ...way] : []);
+  if (id && !way.length) for (const x of [...T.par.get(id), ...T.kids.get(id), ...T.mates.get(id), ...F.siblings(T, id).map((s) => ({ id: s }))]) close.add(x.id);
+  st.classList.toggle('lit', !!id && !!L.pos.get(id));
+  for (const g of st.querySelectorAll('[data-id]')) { g.classList.toggle('on', close.has(g.dataset.id)); g.classList.toggle('pick', g.dataset.id === id); }
+  const next = new Set(way.slice(1).map((x, i) => way[i] + x)), step = (a, b) => next.has(a + b) || next.has(b + a);
+  L.lines.forEach((l, i) => {
+    const p = st.querySelector(`[data-line="${i}"]`), h = st.querySelector(`[data-heart="${i}"]`);
+    const on = !id ? false : way.length ? (l.kind === 'mate' ? step(l.a, l.b) : l.from.some((f) => l.to ? step(f, l.to) : l.kids.some((c) => step(f, c)))) : l.kind === 'mate' ? close.has(l.a) && close.has(l.b) : l.to ? close.has(l.to) && l.from.some((f) => close.has(f)) : close.has(l.from[0]);
+    p.classList.toggle('on', on); p.classList.toggle('way', on && way.length > 1); if (h) h.classList.toggle('on', on || (l.kind === 'mate' && way.length > 1 && close.has(l.a) && close.has(l.b)));
+  });
+}
+function closePerson() { chosen = null; if (T && L) light(null); if ($('person').open) $('person').close(); }
 
 function openTree() {
   if (!$('tree').hidden) return;
-  document.querySelector('main').hidden = true; $('tree').hidden = false; wantFit = true; history.pushState({ tree: 1 }, '', location.href); drawTree();
+  document.querySelector('main').hidden = true; $('tree').hidden = false; wantFit = true; seen = new Map(); chosen = null; history.pushState({ tree: 1 }, '', location.href); drawTree();
 }
-function closeTree() { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); $('tree').hidden = true; document.querySelector('main').hidden = false; scrollTo(0, 0); }
+function closeTree() { stopTour(); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); $('tree').hidden = true; document.querySelector('main').hidden = false; scrollTo(0, 0); }
 $('treeBtn').onclick = openTree; $('tBack').onclick = () => history.back();
 window.addEventListener('popstate', () => { if (!$('tree').hidden) closeTree(); });
+
+// ---- the tour: visits everyone, branch by branch, with what they wrote
+let tour = null;
+function tourStops() {
+  const out = [], put = new Set(), add = (id) => { if (!put.has(id) && L.pos.has(id)) { put.add(id); out.push(id); } };
+  const walk = (id) => { if (put.has(id)) return; add(id); const ms = T.mates.get(id).map((m) => m.id); ms.forEach(add); for (const x of [id, ...ms]) for (const c of T.kids.get(x)) walk(c.id); };
+  if (first) walk(first); [...L.pos.keys()].forEach(walk); return out;
+}
+function startTour() { closePerson(); tour = { ids: tourStops(), at: 0, paused: false, t: 0 }; $('tour').hidden = false; $('tHint').hidden = true; $('tuPause').textContent = 'Pause'; $('tree').classList.add('touring'); tourStop(); }
+function stopTour() { if (!tour) return; clearTimeout(tour.t); tour = null; $('tour').hidden = true; $('tree').classList.remove('touring'); light(null); }
+function tourStop() {
+  clearTimeout(tour.t); const id = tour.ids[tour.at];
+  if (!id || !T.by.has(id)) { stopTour(); fitTree(); toast('That\'s everyone so far.'); return; }
+  const p = per(id), said = memories(id).find((e) => e.body), text = said ? said.body : '', quote = text.length > 180 ? text.slice(0, 177).replace(/\s+\S*$/, '') + '…' : text;
+  $('tuName').textContent = p.name; $('tuSub').textContent = [known(id) === 'you' ? 'This is you' : known(id), p.nick && '“' + p.nick + '”', F.years(p)].filter(Boolean).join(' · ') || (id === first ? 'Where this tree begins' : hint(id));
+  $('tuSay').textContent = quote && '“' + quote + '”'; $('tuSay').hidden = !quote; $('tuN').textContent = (tour.at + 1) + ' of ' + tour.ids.length;
+  light(id); const c = mid(id), z = Math.min(1.35, innerWidth / 330); go(c.x, c.y + Math.min(150, $('tour').offsetHeight * 0.45) / z, z, 900);
+  if (!tour.paused) tour.t = setTimeout(() => { if (tour) { tour.at++; tourStop(); } }, 3800 + quote.length * 55);
+}
+$('tTour').onclick = startTour; $('tuStop').onclick = () => { stopTour(); fitTree(); };
+$('tuNext').onclick = () => { tour.at++; tourStop(); }; $('tuBack').onclick = () => { tour.at = Math.max(0, tour.at - 1); tourStop(); };
+$('tuPause').onclick = () => { tour.paused = !tour.paused; $('tuPause').textContent = tour.paused ? 'Play' : 'Pause'; tourStop(); };
 
 // ---- choosing a person from a list you can search
 function choose(title, ids, none) {
@@ -104,27 +195,31 @@ function choose(title, ids, none) {
     $('choose').onclose = () => ok(out); $('choose').showModal();
   });
 }
-$('tFind').onclick = async () => { const id = await choose('Find someone', data.people.map((p) => p.id)); if (id) { centerOn(id); showPerson(id); } };
+$('tFind').onclick = async () => { const id = await choose('Find someone', data.people.map((p) => p.id)); if (id) showPerson(id); };
 $('tMe').onclick = async () => {
   const id = await choose('Which one is you?', data.people.map((p) => p.id), 'None of these');
   if (id === undefined) return;
-  store.set(k + '.me', id || null); window.onTree(); if (id) { centerOn(id); toast('Now everyone shows how they\'re related to you.'); }
+  store.set(k + '.me', id || null); window.onTree(); if (id) { centerOn(id); toast('Now tap anyone. Everyone shows how they\'re related to you.'); }
 };
 
 // ---- one person
 function showPerson(id) {
   const p = per(id); if (!p) return;
+  stopTour(); chosen = id;
   const box = $('pBody'), can = canTree(), edit = can && (p.mine || data.admin); box.replaceChildren();
-  if (p.photo) { const im = el('img', 'face'); im.src = p.photo; im.alt = p.name; box.append(im); }
-  const h = el('h2', '', p.name); h.id = 'pH'; box.append(h);
+  const top = el('div', 'top'), side = el('div'), h = el('h2', '', p.name); h.id = 'pH';
+  if (p.photo) { const im = el('img', 'face'); im.src = p.photo; im.alt = p.name; top.append(im); }
+  side.append(h); top.append(side); box.append(top);
   const facts = [p.nick && '\u201c' + p.nick + '\u201d', p.maiden && 'born ' + p.maiden, F.years(p)].filter(Boolean).join(' · ');
-  if (facts) box.append(el('p', 'soft', facts));
-  if (known(id)) box.append(el('p', 'rel', known(id) === 'you' ? 'This is you' : known(id)[0].toUpperCase() + known(id).slice(1)));
+  if (facts) side.append(el('p', 'soft', facts));
+  if (known(id)) side.append(el('p', 'rel', known(id) === 'you' ? 'This is you' : known(id)[0].toUpperCase() + known(id).slice(1)));
+  const way = wayTo(id);
+  if (way.length > 2) { const w = el('p', 'way'); way.forEach((x, i) => { if (i) w.append(el('span', '', ' → ')); const b = el('button', '', x === meId() ? 'You' : per(x).name); b.type = 'button'; b.onclick = () => showPerson(x); w.append(b); }); box.append(w); }
   if (p.note) box.append(el('p', '', p.note));
   const T1 = { adopted: 'adopted', step: 'step', former: 'former' };
   const part = (name, list) => { if (!list.length) return; box.append(el('h3', '', name)); const r = el('div', 'chips'); r.append(...list.map((x) => chip(x.id, [T1[x.type], known(x.id)].filter(Boolean).join(', ')))); box.append(r); };
   part('Parents', T.par.get(id)); part('Married or partners', T.mates.get(id)); part('Brothers and sisters', F.siblings(T, id).map((x) => ({ id: x }))); part('Children', T.kids.get(id));
-  const mem = data.entries.filter((e) => e.person === id && !e.waiting);
+  const mem = memories(id);
   if (mem.length) { box.append(el('h3', '', 'Memories they wrote')); for (const e of mem) box.append(el('p', 'mem', e.body || (e.audio ? 'A voice recording' : 'Photos'))); }
   const row = (...bs) => { const r = el('div', 'row'); r.append(...bs.filter(Boolean)); if (r.children.length) box.append(r); };
   const btn = (t, f, c) => { const b = el('button', c || '', t); b.type = 'button'; b.onclick = f; return b; };
@@ -139,9 +234,13 @@ function showPerson(id) {
     can && data.links.some((l) => (l.a === id || l.b === id) && (l.mine || data.admin)) && btn('Fix a connection', () => openWires(id)),
     data.admin && data.people.length > 1 && btn('Same person as…', () => merge(id)),
     edit && btn('Remove', () => removePerson(id), 'bad'));
-  const dlg = $('person'); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+  const dlg = $('person'); if (!dlg.open) dlg.show(); dlg.scrollTop = 0; light(id);   // not modal: the tree stays in reach
+  if (L.pos.has(id)) frame(way.length ? way : [id], id);
+  $('tHint').hidden = true;
 }
-$('pX').onclick = () => $('person').close();
+$('pX').onclick = closePerson;
+$('person').addEventListener('close', () => { if (T && L && !$('tree').hidden && !$('person').open && !tour) { chosen = null; light(null); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('tree').hidden && !document.querySelector('dialog:modal')) { if (tour) $('tuStop').click(); else closePerson(); } });
 async function removePerson(id) {
   const n = data.links.filter((l) => l.a === id || l.b === id).length;
   if (!await ask('Remove ' + per(id).name + '?', n ? 'Their family stays on the tree, but anyone connected only through them will come apart from it.' : 'They will be taken off the tree.', 'Remove')) return;
@@ -270,7 +369,7 @@ $('nDlg').querySelector('form').onsubmit = async (ev) => {
     saved = true;
     const who = edit ? id : P;
     if (!picked && pPhoto) { if (pPhoto.blob) await call({ action: 'person_photo', id: who }, pPhoto.blob); else if (edit && edit.photo) await call({ action: 'person_photo_delete', id }); }
-    $('nDlg').close(); await load(true); centerOn(who); toast(edit ? 'Saved.' : (picked ? 'Connected.' : f.name + ' is on the tree.'));
+    $('nDlg').close(); await load(true); toast(edit ? 'Saved.' : (picked ? 'Connected.' : f.name + ' is on the tree.'));
     if (!edit) showPerson(id && rel !== 'loose' ? id : who);
   } catch (e) {
     err(saved ? 'They were saved, but the photo didn’t go through. ' + e.message + ' Tap Save to try again.' : e.message);
@@ -287,7 +386,7 @@ async function photosInside() {   // the picture has to carry its photos with it
   return m;
 }
 const treeTitle = () => 'Family tree: ' + data.book.title;
-async function treeSvg() { const ph = await photosInside(); return F.svg(T, F.layout(T), { title: treeTitle(), photo: (p) => ph.get(p.id), clip: 'x' }); }
+async function treeSvg() { const ph = await photosInside(); return F.svg(T, F.layout(T), { start: data.people[0].id, title: treeTitle(), photo: (p) => ph.get(p.id), clip: 'x' }); }
 function give(blob, name) { const a = el('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 async function exporting(b, f) { const t = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…'; $('eErr').textContent = ''; try { await f(); } catch { $('eErr').textContent = 'That didn’t work. Please try again.'; } b.disabled = false; b.textContent = t; }
 $('tExport').onclick = () => { $('eErr').textContent = ''; const n = F.layout(T).loose.length; $('eLoose').hidden = !n; $('eLoose').textContent = n + (n === 1 ? ' person isn’t' : ' people aren’t') + ' connected yet, so they won’t be in the picture.'; $('export').showModal(); };

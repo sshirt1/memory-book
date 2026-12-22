@@ -109,7 +109,8 @@ const FamilyTree = (() => {
   const loops = (T, a, b) => { const s = new Set([a]), q = [a]; while (q.length) for (const p of T.par.get(q.shift())) if (!s.has(p.id)) { s.add(p.id); q.push(p.id); } return s.has(b); };
 
   // ---- drawing: people in rows by generation, partners side by side
-  const W = 150, H = 146, GAP = 22, BLOCK = 46, ROW = 46, LANE = 14;
+  const W = 150, H = 172, GAP = 16, BLOCK = 40, ROW = 84, CY = 46, R = 42;   // CY and R: the portrait inside each person's space
+  const n1 = (x) => Math.round(x * 10) / 10;
   function layout(T) {
     const joined = [...T.by.keys()].filter((id) => T.par.get(id).length || T.kids.get(id).length || T.mates.get(id).length);
     const loose = [...T.by.keys()].filter((id) => !joined.includes(id));
@@ -214,40 +215,60 @@ const FamilyTree = (() => {
       sorted.forEach(pack);
       for (let i = 0; i < 40; i++) { for (const r of sorted) { if (i < 6) r.forEach(flip); settle(r, i % 3 ? '' : 'up'); } for (const r of [...sorted].reverse()) settle(r, i % 3 ? '' : 'down'); }
       for (const r of [...sorted].reverse()) settle(r, '');
-      // each family's sideways line gets its own height, so lines of different families never lie on each other
-      const gapH = rows.map(() => ROW), info = [];
-      for (let g = 0; g < rows.length; g++) {
-        const here = fams.filter((f) => Math.max(...f.ps.map((p) => gen.get(p))) === g).map((f) => {
-          const l = f.ps.length === 2 && blockOf.get(f.ps[0]) === blockOf.get(f.ps[1]) ? f.ps.map((p) => blockOf.get(p).ids.indexOf(p)) : null;
-          const beside = l && Math.abs(l[0] - l[1]) === 1, tops = beside ? [mid(f)] : f.ps.map(cx), xs = [...tops, ...f.kids.map(cx)];
-          return { f, beside, tops, a: Math.min(...xs), b: Math.max(...xs), lane: 0 };
-        }).sort((a, b) => a.a - b.a);
-        const ends = [];
-        for (const h of here) { let n = 0; while (ends[n] !== undefined && ends[n] > h.a - 8) n++; ends[n] = h.b; h.lane = n; }
-        gapH[g] = ROW + Math.max(0, ends.length - 1) * LANE; info.push(...here);
-      }
-      const y = []; rows.reduce((t, _, i) => { y[i] = t; return t + H + gapH[i]; }, 0);
-      const shift = left - Math.min(...blocks.map((b) => b.x));
+      const y = rows.map((_, i) => i * (H + ROW)), shift = left - Math.min(...blocks.map((b) => b.x));
       for (const b of blocks) b.ids.forEach((id, i) => pos.set(id, { x: b.x + shift + i * (W + GAP), y: y[b.gen] }));
-      for (const h of info) {
-        const g = Math.max(...h.f.ps.map((p) => gen.get(p))), bus = y[g] + H + 20 + h.lane * LANE;
-        let d = '';
-        h.tops.forEach((x, i) => { d += `M${x + shift} ${h.beside ? y[g] + H / 2 : y[gen.get(h.f.ps[i])] + H}V${bus}`; });
-        d += `M${h.a + shift} ${bus}H${h.b + shift}`;
-        for (const k of h.f.kids) d += `M${cx(k) + shift} ${bus}V${y[gen.get(k)]}`;
-        lines.push({ d, dash: !!h.f.dash });
+      const at = (id) => { const p = pos.get(id); return { x: p.x + W / 2, y: p.y }; };
+      const curve = (x1, y1, x2, y2) => `M${n1(x1)} ${n1(y1)}C${n1(x1)} ${n1(y1 + (y2 - y1) * 0.6)} ${n1(x2)} ${n1(y2 - (y2 - y1) * 0.6)} ${n1(x2)} ${n1(y2)}`;
+      const pairs = new Set();
+      const beside = (a, b) => { const p = at(a), q = at(b); return p.y === q.y && Math.abs(p.x - q.x) < W + GAP + 1; };
+      const couple = (a, b, former) => {   // a line between two people, over the heads of anyone standing between them
+        const key = [a, b].sort().join(); if (pairs.has(key)) return; pairs.add(key);
+        const [p, q] = [at(a), at(b)].sort((m, n) => m.x - n.x), close = beside(a, b), up = Math.min(p.y, q.y) - 34;
+        lines.push({ kind: 'mate', a, b, former, at: { x: (p.x + q.x) / 2, y: close ? p.y + CY : up + 11 }, d: close ? `M${n1(p.x + R)} ${p.y + CY}H${n1(q.x - R)}` : `M${n1(p.x)} ${p.y + 4}C${n1(p.x)} ${up} ${n1(q.x)} ${up} ${n1(q.x)} ${q.y + 4}` });
+      };
+      for (const id of ids) for (const m of T.mates.get(id)) couple(id, m.id, m.type === 'former');
+      for (const f of fams) {
+        const near = f.ps.length === 2 && beside(...f.ps), low = Math.max(...f.ps.map((p) => at(p).y)), x = f.ps.reduce((t, p) => t + at(p).x, 0) / f.ps.length;
+        if (near) couple(f.ps[0], f.ps[1], true);
+        else if (f.ps.length > 1) for (const p of f.ps) lines.push({ kind: 'kid', from: [p], to: null, kids: f.kids, d: curve(at(p).x, at(p).y + H - 6, x, low + H + 20) });
+        for (const k of f.kids) lines.push({ kind: 'kid', from: f.ps, to: k, step: !!f.dash, d: near ? `M${n1(x)} ${low + CY}V${low + H - 30}` + curve(x, low + H - 30, at(k).x, at(k).y + 4).replace(/^M[^C]*/, '') : curve(x, low + H + (f.ps.length > 1 ? 20 : -30), at(k).x, at(k).y + 4) });
       }
-      const drawn = new Set();
-      for (const id of ids) for (const m of T.mates.get(id)) {
-        const key = [id, m.id].sort().join(); if (drawn.has(key)) continue; drawn.add(key);
-        const [p, r] = [pos.get(id), pos.get(m.id)].sort((a, b) => a.x - b.x), side = p.y === r.y && r.x - p.x < W + GAP + 1;
-        lines.push({ d: side ? `M${p.x + W} ${p.y + H / 2}H${r.x}` : `M${p.x + W / 2} ${p.y}V${Math.min(p.y, r.y) - 10}H${r.x + W / 2}V${r.y}`, dash: m.type === 'former', mate: true });
-      }
-      for (const h of info) if (h.beside) { const [p, r] = h.f.ps.map((x) => pos.get(x)).sort((a, b) => a.x - b.x); if (!drawn.has([...h.f.ps].sort().join())) lines.push({ d: `M${p.x + W} ${p.y + H / 2}H${r.x}`, dash: true, mate: true }); }
       left += Math.max(...blocks.map((b) => b.x + b.w)) - Math.min(...blocks.map((b) => b.x)) + 110;
       tall = Math.max(tall, y[y.length - 1] + H);
     }
     return { pos, lines, loose, w: Math.max(W, left - 110), h: tall || H };
+  }
+
+  // The shortest way from one person to another, as a list of ids ([] when nothing connects them)
+  function path(T, a, b) {
+    const cost = new Map([[a, 0]]), from = new Map(), open = new Set([a]);
+    while (open.size) {
+      let x = null; for (const o of open) if (x === null || cost.get(o) < cost.get(x)) x = o;
+      open.delete(x);
+      if (x === b) { const out = [b]; while (out[0] !== a) out.unshift(from.get(out[0])); return out; }
+      for (const [l, c] of [[T.par, 1], [T.kids, 1], [T.mates, 1.4]]) for (const y of l.get(x)) {
+        const n = cost.get(x) + c + (y.type === 'former' ? 1 : 0);
+        if (!cost.has(y.id) || n < cost.get(y.id)) { cost.set(y.id, n); from.set(y.id, x); open.add(y.id); }
+      }
+    }
+    return [];
+  }
+
+  // ---- colors: gold for the couple the tree began with, and one color for each branch that grows from them
+  const GOLD = '#d8962a', COLORS = ['#178083', '#d9574c', '#7657c0', '#458a42', '#2f6fc2', '#c4457f', '#c26a1c', '#5d6b1f', '#8a4fa8', '#0f7a5a'];
+  function colors(T, start) {
+    const out = new Map(); let n = 0;
+    const spread = (id) => {
+      const q = [id];
+      while (q.length) {
+        const x = q.shift(), c = out.get(x);
+        for (const m of T.mates.get(x)) if (!out.has(m.id)) { out.set(m.id, c); q.push(m.id); }
+        for (const k of T.kids.get(x)) if (!out.has(k.id)) { out.set(k.id, c === GOLD ? COLORS[n++ % COLORS.length] : c); q.push(k.id); }
+        if (!q.length) for (const y of [...out.keys()]) for (const p of T.par.get(y)) if (!out.has(p.id)) { out.set(p.id, out.get(y)); q.push(p.id); }
+      }
+    };
+    for (const id of [start, ...T.by.keys()]) if (T.by.has(id) && !out.has(id)) { out.set(id, id === start ? GOLD : COLORS[n++ % COLORS.length]); spread(id); }
+    return out;
   }
 
   // ---- the picture
@@ -258,25 +279,40 @@ const FamilyTree = (() => {
     if (out.length > rows) { out.length = rows; out[rows - 1] += '\u2026'; }
     return out.map((l) => l.length > max + 1 ? l.slice(0, max) + '\u2026' : l);
   }
-  // o: { labels: Map, photo: (person) → address or data, title, me, clip: a prefix so two pictures on one page don't mix }
+  const HEART = 'M0 7C-8 1-9-3-9-5-9-8-7-10-4.5-10-2.5-10-1-9 0-7 1-9 2.5-10 4.5-10 7-10 9-8 9-5 9-3 8 1 0 7Z';
+  // o: { labels: Map, photo: (person) → address or data, badge: (id) → number, title, me, start: the first person, clip: a prefix so two pictures on one page don't mix, live: true on the screen }
   function svg(T, L, o = {}) {
-    const PAD = 30, top = o.title ? 110 : PAD, w = L.w + PAD * 2, h = L.h + top + PAD, c = o.clip || 'c';
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" text-anchor="middle"><rect width="${w}" height="${h}" fill="${o.title ? '#fff' : '#eaf0ef'}"/>`;
+    const PAD = 40, top = o.title ? 120 : PAD, w = L.w + PAD * 2, h = L.h + top + PAD, c = o.clip || 'c', col = colors(T, o.start || T.by.keys().next().value);
+    const ids = [...L.pos.keys()], line = (l) => `<path class="${l.kind}" d="${l.d}" pathLength="1" fill="none" stroke-linecap="round"`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" text-anchor="middle">`;
+    if (!o.live) s += `<rect width="${w}" height="${h}" fill="#fff"/>`;
     if (o.title) s += `<text x="${w / 2}" y="66" font-family="Georgia,serif" font-weight="600" font-size="${Math.min(44, w / (o.title.length * 0.6))}" fill="#21363a">${esc(o.title)}</text>`;
     s += `<g transform="translate(${PAD} ${top})">`;
-    for (const l of L.lines) s += `<path d="${l.d}" fill="none" stroke="${l.mate ? '#e0a93b' : '#7d9694'}" stroke-width="${l.mate ? 4 : 2}"${l.dash ? ' stroke-dasharray="7 6"' : ''}/>`;
-    let n = 0;
-    for (const [id, at] of L.pos) {
-      const p = T.by.get(id), photo = o.photo && o.photo(p), rows = wrap(p.name, 17, 2), who = o.labels && o.labels.get(id), me = o.me === id; n++;
-      s += `<g data-id="${esc(id)}" transform="translate(${at.x} ${at.y})"><rect width="${W}" height="${H}" rx="10" fill="${me ? '#fff6e0' : '#fff'}" stroke="${me ? '#e0a93b' : '#1d5257'}" stroke-width="${me ? 4 : 1.5}"/><circle cx="75" cy="36" r="25" fill="#d9e5e3"/>`;
-      if (photo) s += `<clipPath id="${c}${n}"><circle cx="75" cy="36" r="25"/></clipPath><image href="${esc(photo)}" x="50" y="11" width="50" height="50" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c}${n})"/>`;
-      else s += `<text x="75" y="43" font-size="20" font-weight="600" fill="#1d5257">${esc(p.name.split(/\s+/).filter(Boolean).map((x) => [...x][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase())}</text>`;
-      rows.forEach((r, i) => { s += `<text x="75" y="${82 + i * 18}" font-size="15" font-weight="700" fill="#21363a">${esc(r)}</text>`; });
-      let y = 82 + rows.length * 18;
+    L.lines.forEach((l, i) => {
+      const color = l.kind === 'mate' ? GOLD : col.get(l.to || l.kids[0]), solo = l.former || l.step;
+      // a dashed line can't also be "drawn" by the growing animation, so it only fades in
+      s += line(l).replace(' pathLength="1"', solo ? '' : ' pathLength="1"').replace('class="' + l.kind, `data-line="${i}" class="${l.kind}${solo ? ' dash' : ''}`) + ` stroke="${color}" stroke-width="${l.kind === 'mate' ? 5 : 4}" ${solo ? 'stroke-dasharray="3 10"' : ''} stroke-opacity="${l.kind === 'mate' ? 1 : 0.75}"/>`;
+    });
+    L.lines.forEach((l, i) => {
+      if (l.kind === 'mate' && !l.former) s += `<g class="heart" data-heart="${i}" transform="translate(${n1(l.at.x)} ${n1(l.at.y)})"><circle r="15" fill="#fff"/><path d="${HEART}" fill="#d9574c" transform="translate(0 1.5)"/></g>`;
+    });
+    const low = Math.min(...ids.map((id) => L.pos.get(id).y), 0);
+    ids.forEach((id, n) => {
+      const at = L.pos.get(id), p = T.by.get(id), photo = o.photo && o.photo(p), rows = wrap(p.name, 17, 2), who = o.labels && o.labels.get(id), me = o.me === id, color = col.get(id), mem = o.badge ? o.badge(id) : 0;
+      s += `<g data-id="${esc(id)}" transform="translate(${n1(at.x)} ${n1(at.y)})"><g class="pop" style="--g:${Math.round((at.y - low) / (H + ROW))}">`;
+      s += `<rect x="4" y="0" width="${W - 8}" height="${H}" fill="#fff" fill-opacity="0"/>`;   // so the whole space can be tapped
+      if (me) s += `<circle class="pulse" cx="75" cy="${CY}" r="${R + 5}" fill="none" stroke="${GOLD}" stroke-width="4"/>`;
+      s += `<circle cx="75" cy="${CY}" r="${R}" fill="${color}"/>`;
+      s += photo ? `<circle cx="75" cy="${CY}" r="${R - 4}" fill="#fff"/><clipPath id="${c}${n}"><circle cx="75" cy="${CY}" r="${R - 6}"/></clipPath><image href="${esc(photo)}" x="${75 - R + 6}" y="${CY - R + 6}" width="${R * 2 - 12}" height="${R * 2 - 12}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c}${n})"/>`
+        : `<circle cx="75" cy="${CY}" r="${R - 5}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/><text x="75" y="${CY + 10}" font-size="28" font-weight="700" fill="#fff">${esc(p.name.split(/\s+/).filter(Boolean).map((x) => [...x][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase())}</text>`;
+      if (mem) s += `<g class="mem" transform="translate(107 14)"><circle r="15" fill="#fff"/><path d="M-9-7h18v12H1l-5 5V5h-5z" fill="${color}"/></g>`;
+      s += `<g paint-order="stroke" stroke="${o.live ? '#f1f6f5' : '#fff'}" stroke-width="5" stroke-linejoin="round">`;
+      rows.forEach((t, i) => { s += `<text x="75" y="${108 + i * 18}" font-size="16" font-weight="700" fill="#21363a">${esc(t)}</text>`; });
+      let y = 108 + rows.length * 18;
       if (years(p)) { s += `<text x="75" y="${y}" font-size="13" fill="#566a6d">${esc(years(p))}</text>`; y += 17; }
-      if (who) for (const t of wrap(who, 21, y > 125 ? 1 : 2)) { s += `<text x="75" y="${y}" font-size="13" font-style="italic" fill="#1d5257">${esc(t)}</text>`; y += 16; }
-      s += '</g>';
-    }
+      if (who) for (const t of wrap(who === 'you' ? 'You' : who, 22, y > 150 ? 1 : 2)) { s += `<text x="75" y="${y}" font-size="14" font-weight="600" fill="${color === GOLD ? '#93610f' : color}">${esc(t)}</text>`; y += 16; }
+      s += '</g></g></g>';
+    });
     return s + '</g></svg>';
   }
 
@@ -312,6 +348,6 @@ const FamilyTree = (() => {
     }
     return out.concat('0 TRLR', '').join('\r\n');
   }
-  return { index, own, siblings, labels, loops, layout, svg, gedcom, years, W, H };
+  return { index, own, siblings, labels, loops, path, layout, svg, gedcom, years, W, H, CY };
 })();
 if (typeof module !== 'undefined') module.exports = FamilyTree;

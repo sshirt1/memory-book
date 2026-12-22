@@ -28,12 +28,12 @@ let draft = null;
 function openPart(who) {
   draft = part ? { ...part, hide: new Set(part.hide) } : { who: null, kind: 'below', far: Infinity, mates: true, hide: new Set() };
   if (who) { draft.who = who; draft.hide.delete(who); } else if (!draft.who && !draft.hide.size) draft.who = meId() || first;
-  $('paKinds').replaceChildren(...Object.entries(KINDS).map(([v, [t, s]]) => { const l = el('label', 'check'), c = el('input'), d = el('span', '', t); c.type = 'radio'; c.name = 'paKind'; c.value = v; c.checked = draft.kind === v; c.onchange = () => { draft.kind = v; drawPart(); }; d.append(el('small', '', s)); l.append(c, d); return l; }));
+  $('paKinds').refill(...Object.entries(KINDS).map(([v, [t, s]]) => { const l = el('label', 'check'), c = el('input'), d = el('span', '', t); c.type = 'radio'; c.name = 'paKind'; c.value = v; c.checked = draft.kind === v; c.onchange = () => { draft.kind = v; drawPart(); }; d.put(el('small', '', s)); l.put(c, d); return l; }));
   $('paFar').value = draft.far === Infinity ? '' : String(draft.far); $('paMates').checked = draft.mates; drawPart(); $('part').showModal(); $('part').scrollTop = 0;
 }
 function drawPart() {
   const n = partIds(draft).size; $('paWho').textContent = draft.who ? per(draft.who).name : 'Everyone'; $('paHow').hidden = !draft.who; $('paFarBox').hidden = !['below', 'above', 'both'].includes(draft.kind);
-  $('paOut').hidden = !draft.hide.size; $('paOutList').replaceChildren(...[...draft.hide].map((id) => { const b = el('button', 'chip', per(id).name); b.type = 'button'; b.append(el('small', '', 'Tap to put back')); b.onclick = () => { draft.hide.delete(id); drawPart(); }; return b; }));
+  $('paOut').hidden = !draft.hide.size; $('paOutList').refill(...[...draft.hide].map((id) => { const b = el('button', 'chip', per(id).name); b.type = 'button'; b.put(el('small', '', 'Tap to put back')); b.onclick = () => { draft.hide.delete(id); drawPart(); }; return b; }));
   const few = n < 2; $('paGo').disabled = few; $('paGo').textContent = few ? 'Show' : 'Show ' + n + ' people'; $('paFew').textContent = few ? 'Nobody else is there. Please choose another part.' : '';
 }
 $('tPart').onclick = $('paEdit').onclick = $('ePart').onclick = () => { $('export').close(); openPart(); };
@@ -65,9 +65,9 @@ function openOrder(ids, title) {
 }
 function drawOrder(focus) {
   const move = (i, d) => { [line[i], line[i + d]] = [line[i + d], line[i]]; drawOrder([line[i + d], d]); };
-  $('oList').replaceChildren(...line.map((id, i) => {
+  $('oList').refill(...line.map((id, i) => {
     const r = el('div', 'orow'), arrow = (d, t, off) => { const b = el('button', '', d < 0 ? '↑' : '↓'); b.type = 'button'; b.disabled = off; b.setAttribute('aria-label', 'Move ' + per(id).name + ' ' + t); b.onclick = () => move(i, d); if (focus && focus[0] === id && focus[1] === d) setTimeout(() => (off ? r.querySelector('button:not(:disabled)') : b).focus()); return b; };
-    const t = el('strong', '', per(id).name); if (i === 0 || i === line.length - 1) t.append(el('small', '', i ? 'Youngest' : 'Oldest')); r.append(el('span', '', i + 1), t, arrow(-1, 'up', !i), arrow(1, 'down', i === line.length - 1)); return r;
+    const t = el('strong', '', per(id).name); if (i === 0 || i === line.length - 1) t.put(el('small', '', i ? 'Youngest' : 'Oldest')); r.put(el('span', '', i + 1), t, arrow(-1, 'up', !i), arrow(1, 'down', i === line.length - 1)); return r;
   }));
 }
 $('oFlip').onclick = () => { const was = line.was; line = [...line].reverse(); line.was = was; drawOrder(); };

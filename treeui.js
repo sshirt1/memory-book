@@ -19,15 +19,15 @@ window.onTree = () => {   // after every load
   const n = data.people.length;
   $('treeBtn').hidden = !n && !canTree();
   $('fixes').hidden = !(data.fixes && data.fixes.length);
-  if (data.fixes) $('fixList').replaceChildren(...data.fixes.map((f) => {
+  if (data.fixes) $('fixList').refill(...data.fixes.map((f) => {
     const li = el('div', 'fix'), p = per(f.person), r = el('div', 'row'), go = el('button', '', 'Open ' + (p ? p.name : 'person')), ok = el('button', '', 'Done');
-    li.append(el('strong', '', (p ? p.name : '') + (f.who ? ' (from ' + f.who + ')' : '')), el('p', '', f.body));
+    li.put(el('strong', '', (p ? p.name : '') + (f.who ? ' (from ' + f.who + ')' : '')), el('p', '', f.body));
     go.onclick = () => { openTree(); showPerson(f.person); };
     ok.onclick = async () => { ok.disabled = true; try { await call({ action: 'fix_done', id: f.id }); } catch (e) { toast(e.message); } load(true); };
-    r.append(go, ok); li.append(r); return li;
+    r.put(go, ok); li.put(r); return li;
   }));
   const sel = $('whoAmI'), was = sel.value;
-  sel.replaceChildren(new Option('Not on the tree, or skip', ''), ...[...data.people].sort(byName).map((p) => new Option(p.name + ' (' + hint(p.id) + ')', p.id)));
+  sel.refill(new Option('Not on the tree, or skip', ''), ...[...data.people].sort(byName).map((p) => new Option(p.name + ' (' + hint(p.id) + ')', p.id)));
   sel.value = T.by.has(was) ? was : '';
   $('whoBox').hidden = !n;
   if (!$('tree').hidden) drawTree();
@@ -58,13 +58,13 @@ function drawTree() {
   $('tHint').textContent = !data.people.length ? 'Nobody is on the tree yet.' : 'Tap anyone' + (me ? ' to see how they\'re related to you.' : ' to meet their family.');
   $('tHint').hidden = data.people.length > 0 && !!(chosen || tour);
   $('looseBox').hidden = !L.loose.length || !!part;
-  $('loose').replaceChildren(...L.loose.map((id) => chip(id, per(id).note)));
+  $('loose').refill(...L.loose.map((id) => chip(id, per(id).note)));
   if (wantFit && L.pos.size) { wantFit = false; fitTree(false); }
   if (chosen && !T.by.has(chosen)) chosen = null;
   light(chosen);
 }
 function chip(id, sub) {
-  const b = el('button', 'chip', per(id).name); b.type = 'button'; if (sub) b.append(el('small', '', sub));
+  const b = el('button', 'chip', per(id).name); b.type = 'button'; if (sub) b.put(el('small', '', sub));
   b.onclick = () => showPerson(id); return b;
 }
 
@@ -194,8 +194,8 @@ function choose(title, ids, none) {
     let out;
     const show = () => {
       const q = plain($('chQ').value.trim()), l = ids.map(per).filter((p) => plain([p.name, p.nick, p.maiden].join(' ')).includes(q)).sort(byName);
-      $('chList').replaceChildren(...l.slice(0, 60).map((p) => { const b = el('button', 'chip', p.name); b.type = 'button'; b.append(el('small', '', hint(p.id))); b.onclick = () => { out = p.id; $('choose').close(); }; return b; }));
-      if (!l.length) $('chList').append(el('p', '', 'Nobody found with that name.'));
+      $('chList').refill(...l.slice(0, 60).map((p) => { const b = el('button', 'chip', p.name); b.type = 'button'; b.put(el('small', '', hint(p.id))); b.onclick = () => { out = p.id; $('choose').close(); }; return b; }));
+      if (!l.length) $('chList').put(el('p', '', 'Nobody found with that name.'));
     };
     $('chQ').oninput = show; show(); $('chNone').hidden = !none; $('chNone').textContent = none || '';
     $('chNone').onclick = () => { out = ''; $('choose').close(); }; $('chX').onclick = () => $('choose').close();
@@ -213,32 +213,32 @@ $('tMe').onclick = async () => {
 function showPerson(id) {
   const p = per(id); if (!p) return;
   stopTour(); chosen = id;
-  const box = $('pBody'), can = canTree(), own = can && (p.mine || data.admin); box.replaceChildren();
+  const box = $('pBody'), can = canTree(), own = can && (p.mine || data.admin); box.refill();
   const top = el('div', 'top'), side = el('div'), h = el('h2', '', p.name); h.id = 'pH';
-  if (p.photo) { const im = el('img', 'face'); im.src = p.photo; im.alt = p.name; top.append(im); }
-  side.append(h); top.append(side); box.append(top);
+  if (p.photo) { const im = el('img', 'face'); im.src = p.photo; im.alt = p.name; top.put(im); }
+  side.put(h); top.put(side); box.put(top);
   const facts = [p.nick && '\u201c' + p.nick + '\u201d', p.maiden && 'born ' + p.maiden, F.years(p)].filter(Boolean).join(' · ');
-  if (facts) side.append(el('p', 'soft', facts));
-  if (known(id)) side.append(el('p', 'rel', known(id) === 'you' ? 'This is you' : known(id)[0].toUpperCase() + known(id).slice(1)));
+  if (facts) side.put(el('p', 'soft', facts));
+  if (known(id)) side.put(el('p', 'rel', known(id) === 'you' ? 'This is you' : known(id)[0].toUpperCase() + known(id).slice(1)));
   const way = wayTo(id);
-  if (way.length > 2) { const w = el('p', 'way'); way.forEach((x, i) => { if (i) w.append(el('span', '', ' → ')); const b = el('button', '', x === meId() ? 'You' : per(x).name); b.type = 'button'; b.onclick = () => showPerson(x); w.append(b); }); box.append(w); }
-  const say = datesOf(id); if (say.length) { const d = el('div', 'facts'); say.forEach(([icon, t]) => { const r = el('p'); r.innerHTML = ICON[icon]; r.append(' ' + t); d.append(r); }); box.append(d); }
-  if (p.note) box.append(el('p', '', p.note));
+  if (way.length > 2) { const w = el('p', 'way'); way.forEach((x, i) => { if (i) w.put(el('span', '', ' → ')); const b = el('button', '', x === meId() ? 'You' : per(x).name); b.type = 'button'; b.onclick = () => showPerson(x); w.put(b); }); box.put(w); }
+  const say = datesOf(id); if (say.length) { const d = el('div', 'facts'); say.forEach(([icon, t]) => { const r = el('p'); r.innerHTML = ICON[icon]; r.put(' ' + t); d.put(r); }); box.put(d); }
+  if (p.note) box.put(el('p', '', p.note));
   const T1 = { adopted: 'adopted', step: 'step', former: 'former' };
-  const part = (name, list) => { if (!list.length) return; box.append(el('h3', '', name)); const r = el('div', 'chips'); r.append(...list.map((x) => chip(x.id, [T1[x.type], known(x.id)].filter(Boolean).join(', ')))); box.append(r); };
+  const part = (name, list) => { if (!list.length) return; box.put(el('h3', '', name)); const r = el('div', 'chips'); r.put(...list.map((x) => chip(x.id, [T1[x.type], known(x.id)].filter(Boolean).join(', ')))); box.put(r); };
   part('Parents', T.par.get(id)); part('Married or partners', T.mates.get(id)); part('Brothers and sisters', F.siblings(T, id).map((x) => ({ id: x }))); part('Children', T.kids.get(id));
-  if (!L.pos.has(id) && F.layout(T).pos.has(id)) { const u = el('div', 'facts'), b = el('button', 'main', 'Show the whole tree'); u.append(el('p', '', 'They’re not in the part you’re looking at.')); b.type = 'button'; b.onclick = () => { wholeTree(); showPerson(id); }; u.append(b); box.append(u); }
+  if (!L.pos.has(id) && F.layout(T).pos.has(id)) { const u = el('div', 'facts'), b = el('button', 'main', 'Show the whole tree'); u.put(el('p', '', 'They’re not in the part you’re looking at.')); b.type = 'button'; b.onclick = () => { wholeTree(); showPerson(id); }; u.put(b); box.put(u); }
   const mem = memories(id);
-  if (mem.length) { box.append(el('h3', '', 'Memories they wrote')); for (const e of mem) box.append(el('p', 'mem', e.body || (e.audio ? 'A voice recording' : 'Photos'))); }
-  const row = (...bs) => { const r = el('div', 'row'); r.append(...bs.filter(Boolean)); if (r.children.length) box.append(r); };
+  if (mem.length) { box.put(el('h3', '', 'Memories they wrote')); for (const e of mem) box.put(el('p', 'mem', e.body || (e.audio ? 'A voice recording' : 'Photos'))); }
+  const row = (...bs) => { const r = el('div', 'row'); r.put(...bs.filter(Boolean)); if (r.children.length) box.put(r); };
   const btn = (t, f, c) => { const b = el('button', c || '', t); b.type = 'button'; b.onclick = f; return b; };
   if (can) {
-    box.append(el('h3', '', 'Add their…'));
+    box.put(el('h3', '', 'Add their…'));
     row(btn('Children', () => openAdd('child', id)), btn('Husband, wife or partner', () => openAdd('partner', id)), btn(T.par.get(id).length ? 'Parent' : 'Parents', () => openAdd('parent', id)), btn('Brothers or sisters', () => openAdd('sibling', id)));
   }
-  if (!data.fam) { const u = el('div', 'facts'); u.append(el('p', '', 'Only names show here. Photos, dates and stories are for the family.')); const b = el('button', 'main', 'Unlock'); b.type = 'button'; b.onclick = openLock; u.append(b); box.append(u); }
-  if (L.pos.size > 1) { box.append(el('h3', '', 'What you see')); row(btn('Show only their family', () => openPart(id)), L.pos.has(id) && btn('Leave them out of my view', () => leaveOut(id))); }
-  box.append(el('h3', '', 'More'));
+  if (!data.fam) { const u = el('div', 'facts'); u.put(el('p', '', 'Only names show here. Photos, dates and stories are for the family.')); const b = el('button', 'main', 'Unlock'); b.type = 'button'; b.onclick = openLock; u.put(b); box.put(u); }
+  if (L.pos.size > 1) { box.put(el('h3', '', 'What you see')); row(btn('Show only their family', () => openPart(id)), L.pos.has(id) && btn('Leave them out of my view', () => leaveOut(id))); }
+  box.put(el('h3', '', 'More'));
   const sibs = [id, ...F.siblings(T, id)], kids = F.own(T.kids.get(id)).map((c) => c.id);
   if (can) row(sibs.length > 1 && btn('Put brothers and sisters in age order', () => openOrder(sibs, per(id).name + '’s brothers and sisters')), kids.length > 1 && btn('Put children in age order', () => openOrder(kids, per(id).name + '’s children')));
   row(can && btn('Edit photo, birthday and more', () => openEditPerson(id), 'main'), meId() !== id && btn('This is me', () => { store.set(k + '.me', id); $('person').close(); window.onTree(); toast('Now everyone shows how they\'re related to you.'); }),
@@ -278,13 +278,13 @@ async function merge(gone) {
 function openWires(id) {
   const draw = () => {
     const l = data.links.filter((x) => (x.a === id || x.b === id) && (x.mine || data.admin));
-    $('wList').replaceChildren(...l.map((x) => {
+    $('wList').refill(...l.map((x) => {
       const o = per(x.a === id ? x.b : x.a), d = el('div', 'fix'), b = el('button', 'bad', 'Disconnect'); b.type = 'button';
       const how = x.kind === 'partner' ? { married: 'married to', partner: 'partner of', former: 'former partner of' }[x.type] : (x.type === 'birth' ? '' : x.type === 'step' ? 'step-' : 'adoptive ') + (x.a === id ? 'parent of' : 'child of');
       b.onclick = async () => { b.disabled = true; try { await call({ action: 'link_delete', id: x.id }); await load(true); if (!T.by.has(id)) return $('wires').close(); draw(); } catch (e) { toast(e.message); b.disabled = false; } };
-      d.append(el('p', '', per(id).name + ' is ' + (how === 'adoptive child of' ? 'adopted child of' : how) + ' ' + o.name + '.'), b); return d;
+      d.put(el('p', '', per(id).name + ' is ' + (how === 'adoptive child of' ? 'adopted child of' : how) + ' ' + o.name + '.'), b); return d;
     }));
-    if (!l.length) $('wList').append(el('p', '', 'Nothing left to change here.'));
+    if (!l.length) $('wList').put(el('p', '', 'Nothing left to change here.'));
   };
   draw(); $('person').close(); $('wires').showModal();
 }
@@ -304,14 +304,14 @@ const sexOf = () => (document.querySelector('input[name=sex]:checked') || {}).va
 function resetForm(p) {
   $('nName').value = p ? p.name : ''; $('nNick').value = p ? p.nick : ''; $('nMaiden').value = p ? p.maiden : ''; $('nNote').value = p ? p.note : '';
   $('nPassed').checked = !!(p && p.passed); $('nYz').hidden = !$('nPassed').checked; $('nBorn').value = p ? p.born.replace('~', 'about ') : ''; $('nDied').value = p ? p.died.replace('~', 'about ') : '';
-  dayIn = dayPick(p ? p.bday : '', 'Birthday'); $('nBday').replaceChildren(dayIn.node); hebIn = hebPick(p ? p.yahrzeit : ''); $('nYzIn').replaceChildren(hebIn.node); annIn = []; $('nAnn').replaceChildren(); $('nAlso').hidden = true;
+  dayIn = dayPick(p ? p.bday : '', 'Birthday'); $('nBday').refill(dayIn.node); hebIn = hebPick(p ? p.yahrzeit : ''); $('nYzIn').refill(hebIn.node); annIn = []; $('nAnn').refill(); $('nAlso').hidden = true;
   document.querySelectorAll('input[name=sex]').forEach((r) => { r.checked = r.value === (p ? p.sex : ''); });
-  pPhoto = null; picked = null; drawFace(p && p.photo); $('nErr').textContent = ''; $('nSame').hidden = $('nPicked').hidden = true; $('nNew').hidden = false; $('nHow').replaceChildren();
+  pPhoto = null; picked = null; drawFace(p && p.photo); $('nErr').textContent = ''; $('nSame').hidden = $('nPicked').hidden = true; $('nNew').hidden = false; $('nHow').refill();
   $('nMore').open = !!p; $('nMore').hidden = false; $('nSave').disabled = false; $('nSave').textContent = 'Save';
 }
 let dayIn = null, hebIn = null, annIn = [], more = () => [];
 $('nPassed').onchange = () => { $('nYz').hidden = !$('nPassed').checked; };
-function annField(id, label, day) { const f = dayPick(day, label); annIn.push([id, f, day]); $('nAnn').append(el('label', '', label), f.node); return f; }
+function annField(id, label, day) { const f = dayPick(day, label); annIn.push([id, f, day]); $('nAnn').put(el('label', '', label), f.node); return f; }
 function drawFace(u) { $('nFace').hidden = !u; if (u) $('nFace').src = u; $('nPhotoDel').hidden = !u; }
 $('nPhoto').onclick = () => $('nFile').click();
 $('nFile').onchange = async () => { const f = $('nFile').files[0]; $('nFile').value = ''; if (!f) return; try { const b = await shrink(f, 700); pPhoto = { blob: b }; drawFace(URL.createObjectURL(b)); $('nErr').textContent = ''; } catch { $('nErr').textContent = 'Couldn\'t open that photo. Try a screenshot of it instead.'; } };
@@ -319,9 +319,9 @@ $('nPhotoDel').onclick = () => { pPhoto = { gone: true }; drawFace(null); };
 const yearNow = (f) => $('nPassed').checked ? $(f).value.trim().replace(/^(c\.?|ca\.?|about|abt\.?|~)\s*(?=\d{4}$)/i, '~') : '';
 const factsNow = () => ({ name: $('nName').value.trim(), nick: $('nNick').value, maiden: $('nMaiden').value, note: $('nNote').value, sex: sexOf(), passed: $('nPassed').checked, born: yearNow('nBorn'), died: yearNow('nDied'), bday: dayIn.get(), yahrzeit: $('nPassed').checked ? hebIn.get() : '' });
 
-function field(label, node) { const d = el('div'); const l = el('label', '', label); node.id = 'h' + $('nHow').children.length; l.htmlFor = node.id; d.append(l, node); $('nHow').append(d); return node; }
-function select(label, opts) { const s = el('select'); opts.forEach(([v, t]) => s.append(new Option(t, v))); return field(label, s); }
-function tick(label, on) { const l = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.checked = on; l.append(c, document.createTextNode(' ' + label)); $('nHow').append(l); return c; }
+function field(label, node) { const d = el('div'); const l = el('label', '', label); node.id = 'h' + $('nHow').children.length; l.htmlFor = node.id; d.put(l, node); $('nHow').put(d); return node; }
+function select(label, opts) { const s = el('select'); opts.forEach(([v, t]) => s.put(new Option(t, v))); return field(label, s); }
+function tick(label, on) { const l = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.checked = on; l.put(c, document.createTextNode(' ' + label)); $('nHow').put(l); return c; }
 let how = null;
 function openAdd(rel, id) {
   addTo = { rel, id, edit: null, pid: uuid(), qid: uuid() }; resetForm(null); how = {};
@@ -343,7 +343,7 @@ function openAdd(rel, id) {
   }
   if (rel === 'child' || rel === 'sibling') { $('nAlso').hidden = false; more = growing($('nMoreNames')); }
   if (rel === 'partner') {
-    how.type = select('They are…', [['married', 'Married'], ['partner', 'Partners'], ['former', 'Not together anymore']]); how.day = dayPick('', 'Anniversary'); $('nHow').append(el('label', '', 'Anniversary (optional)'), how.day.node);
+    how.type = select('They are…', [['married', 'Married'], ['partner', 'Partners'], ['former', 'Not together anymore']]); how.day = dayPick('', 'Anniversary'); $('nHow').put(el('label', '', 'Anniversary (optional)'), how.day.node);
     how.kids = F.own(T.kids.get(id)).filter((c) => F.own(T.par.get(c.id)).length === 1).map((c) => [c.id, tick('Also a parent of ' + per(c.id).name, true)]);
   }
   if (rel === 'sibling') {
@@ -368,7 +368,7 @@ $('nName').oninput = () => {
     return all.some((x) => x === w[0]) && (w.length < 2 || w.slice(1).every((x) => all.some((y) => y.startsWith(x))) );
   });
   $('nSame').hidden = !hit.length;
-  $('nSameList').replaceChildren(...hit.slice(0, 4).map((p) => { const b = el('button', 'chip', p.name); b.type = 'button'; b.append(el('small', '', hint(p.id))); b.onclick = () => pick(p.id); return b; }));
+  $('nSameList').refill(...hit.slice(0, 4).map((p) => { const b = el('button', 'chip', p.name); b.type = 'button'; b.put(el('small', '', hint(p.id))); b.onclick = () => pick(p.id); return b; }));
 };
 function pick(id) { picked = id; $('nPicked').hidden = !id; $('nNew').hidden = !!id; $('nMore').hidden = !!id; $('nAlso').hidden = !!id || !['child', 'sibling'].includes(addTo.rel); if (id) $('nPickedName').textContent = 'Connecting ' + per(id).name + ' (' + hint(id) + ')'; }
 $('nUnpick').onclick = () => pick(null);
@@ -444,8 +444,8 @@ $('ePdf').onclick = () => exporting($('ePdf'), async () => {
   $('treeSheet').innerHTML = await treeSvg(); const l = $('treeSheet').firstChild, wide = +l.getAttribute('width') > +l.getAttribute('height');
   await Promise.all([...l.querySelectorAll('image')].map((i) => { const x = new Image(); x.src = i.getAttribute('href'); return x.decode().catch(() => {}); }));
   l.removeAttribute('width'); l.removeAttribute('height');
-  const st = el('style', '', '@page{size:' + (wide ? 'landscape' : 'portrait') + ';margin:10mm}'); document.head.append(st); document.body.classList.add('treeSheet');
-  window.addEventListener('afterprint', () => { st.remove(); document.body.classList.remove('treeSheet'); $('treeSheet').replaceChildren(); }, { once: true });
+  const st = el('style', '', '@page{size:' + (wide ? 'landscape' : 'portrait') + ';margin:10mm}'); document.head.put(st); document.body.classList.add('treeSheet');
+  window.addEventListener('afterprint', () => { st.remove(); document.body.classList.remove('treeSheet'); $('treeSheet').refill(); }, { once: true });
   $('export').close(); window.print();
 });
 $('eGed').onclick = () => exporting($('eGed'), async () => { give(new Blob([F.gedcom(S, outTitle())], { type: 'application/octet-stream' }), outName() + '.ged'); toast('The file is in your downloads.'); });

@@ -22,10 +22,10 @@ function datesOf(id) {   // for the person's card
 function pickTwo(months, value, label, max) {   // a month and a day; get() is '' when empty and null when only half is filled in
   const node = el('div', 'day'), m = el('select'), d = el('select');
   m.setAttribute('aria-label', label + ', month'); d.setAttribute('aria-label', label + ', day');
-  m.append(new Option('Month', ''), ...months.map(([v, t]) => new Option(t, v)));
-  const fill = () => { const was = d.value, n = m.value ? max(m.value) : 31; d.replaceChildren(new Option('Day', ''), ...Array.from({ length: n }, (_, i) => new Option(i + 1, i + 1))); d.value = +was <= n ? was : ''; };
+  m.put(new Option('Month', ''), ...months.map(([v, t]) => new Option(t, v)));
+  const fill = () => { const was = d.value, n = m.value ? max(m.value) : 31; d.refill(new Option('Day', ''), ...Array.from({ length: n }, (_, i) => new Option(i + 1, i + 1))); d.value = +was <= n ? was : ''; };
   const set = (mm, dd) => { m.value = mm; fill(); d.value = dd; };
-  set(...value); m.onchange = fill; node.append(m, d);
+  set(...value); m.onchange = fill; node.put(m, d);
   return { node, set, get: () => !m.value && !d.value ? '' : m.value && d.value ? [m.value, d.value] : null };
 }
 function dayPick(value, label) {
@@ -35,15 +35,15 @@ function dayPick(value, label) {
 function hebPick(value) {
   const h = D.readHeb(value), f = pickTwo(D.HEB.map(([t]) => [t, t]), h ? [h.month, h.day] : ['', ''], 'Yahrzeit', (m) => D.HEB.find((x) => x[0] === m)[1]);
   const node = el('div'), more = el('details', 'conv'), i = el('input'), dark = el('label', 'check'), c = el('input'), out = el('p', 'soft');
-  i.type = 'date'; i.max = '2200-12-31'; i.setAttribute('aria-label', 'Regular date of passing'); c.type = 'checkbox'; dark.append(c, ' It was after sunset');
-  more.append(el('summary', '', 'Only know the regular date?'), i, dark, out); node.append(f.node, more);
+  i.type = 'date'; i.max = '2200-12-31'; i.setAttribute('aria-label', 'Regular date of passing'); c.type = 'checkbox'; dark.put(c, ' It was after sunset');
+  more.put(el('summary', '', 'Only know the regular date?'), i, dark, out); node.put(f.node, more);
   out.textContent = 'We’ll work out the Hebrew date. The year is only used for that and isn’t saved.';
   i.onchange = c.onchange = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(i.value); if (!m || +m[1] < 1700) return; const x = D.toHeb(D.dayNo(+m[1], +m[2], +m[3]) + (c.checked ? 1 : 0)); f.set(x.month, x.day); f.node.dispatchEvent(new Event('change', { bubbles: true })); out.textContent = 'That was ' + x.day + ' ' + x.month + '. The year isn’t saved.'; };
   return { node, get: () => { const v = f.get(); return v ? v.join(' ') : v; } };
 }
 function growing(box, hint = 'Name') {   // name boxes: a new one appears when the last is used. Each keeps its id, so trying again never adds someone twice
-  const add = () => { const i = el('input'); i.type = 'text'; i.maxLength = 60; i.autocomplete = 'off'; i.placeholder = hint; i.setAttribute('aria-label', hint); i.dataset.id = uuid(); i.addEventListener('input', () => { if (i === box.lastElementChild && i.value.trim()) add(); }); box.append(i); };
-  box.replaceChildren(); add();
+  const add = () => { const i = el('input'); i.type = 'text'; i.maxLength = 60; i.autocomplete = 'off'; i.placeholder = hint; i.setAttribute('aria-label', hint); i.dataset.id = uuid(); i.addEventListener('input', () => { if (i === box.lastElementChild && i.value.trim()) add(); }); box.put(i); };
+  box.refill(); add();
   return () => [...box.children].filter((i) => i.value.trim()).map((i) => ({ id: i.dataset.id, name: i.value.trim() }));
 }
 async function sameNames(names) {   // full names that are on the tree already
@@ -69,19 +69,19 @@ function families(row) {   // couples, and people on their own
 }
 function openMany() {
   boxes = new Map(); const rows = rowsOf(), at = rows.findIndex((r) => r.includes(meId() || first));
-  $('mRow').replaceChildren(...rows.map((r, i) => new Option(r.slice(0, 3).map((id) => per(id).name.split(' ')[0]).join(', ') + (r.length > 3 ? ' and ' + (r.length - 3) + ' more' : ''), i))); $('mRow').value = Math.max(0, at);
+  $('mRow').refill(...rows.map((r, i) => new Option(r.slice(0, 3).map((id) => per(id).name.split(' ')[0]).join(', ') + (r.length > 3 ? ' and ' + (r.length - 3) + ' more' : ''), i))); $('mRow').value = Math.max(0, at);
   $('mLast').value = ''; $('mErr').textContent = ''; drawMany(); closePerson(); stopTour(); $('many').showModal(); $('many').scrollTop = 0;
 }
 function drawMany() {
   const what = $('mWhat').value, row = rowsOf()[$('mRow').value];
   const units = what === 'child' ? families(row) : row.filter((id) => !T.mates.get(id).some((m) => m.type !== 'former')).map((id) => [id]);
-  $('mList').replaceChildren(...units.map((ids) => {
+  $('mList').refill(...units.map((ids) => {
     const key = what + ids.join(); if (boxes.has(key)) return boxes.get(key).node;
     const node = el('div', 'unit'), names = el('div', 'names'), kids = what === 'child' ? F.own(T.kids.get(ids[0])).filter((c) => ids.length < 2 || T.par.get(c.id).some((p) => p.id === ids[1])).map((c) => per(c.id).name) : [];
-    node.append(el('h3', '', ids.map((x) => per(x).name).join(' and '))); if (kids.length) node.append(el('p', 'soft', 'Already here: ' + kids.join(', '))); node.append(names);
+    node.put(el('h3', '', ids.map((x) => per(x).name).join(' and '))); if (kids.length) node.put(el('p', 'soft', 'Already here: ' + kids.join(', '))); node.put(names);
     boxes.set(key, { what, ids, node, get: what === 'child' ? growing(names, 'Child’s name') : one(names) }); return node;
   }));
-  if (!units.length) $('mList').append(el('p', '', 'Everyone in this row already has someone.'));
+  if (!units.length) $('mList').put(el('p', '', 'Everyone in this row already has someone.'));
   countMany();
 }
 function one(box) { const get = growing(box, 'Husband, wife or partner’s name'); box.firstChild.addEventListener('input', () => { while (box.children.length > 1) box.lastChild.remove(); }); return get; }
@@ -108,14 +108,14 @@ $('many').querySelector('form').onsubmit = async (ev) => {
 let slots = [];   // { kind, id, who, was, get, node }
 function openDays() {
   const order = [...new Set([...tourStops(), ...data.people.map((p) => p.id)])]; slots = [];
-  const slot = (kind, id, who, label, was, f) => { const node = el('div', 'slot'), t = el('div'); t.innerHTML = ICON[kind]; t.append(el('span', '', ' ' + label)); node.append(t, f.node); slots.push({ kind, id, who, was, get: f.get, node }); return node; };
+  const slot = (kind, id, who, label, was, f) => { const node = el('div', 'slot'), t = el('div'); t.innerHTML = ICON[kind]; t.put(el('span', '', ' ' + label)); node.put(t, f.node); slots.push({ kind, id, who, was, get: f.get, node }); return node; };
   const seenLinks = new Set();
-  $('dList').replaceChildren(...order.map((id) => {
-    const p = per(id), box = el('div', 'unit'); box.append(el('h3', '', p.name));
-    if (hint(id)) box.append(el('p', 'soft', hint(id)));
-    box.append(slot('birthday', id, [id], 'Birthday', p.bday, dayPick(p.bday, p.name + '’s birthday')));
-    if (p.passed) box.append(slot('yahrzeit', id, [id], 'Yahrzeit', p.yahrzeit, hebPick(p.yahrzeit)));
-    for (const l of data.links) if (l.kind === 'partner' && l.type !== 'former' && (l.a === id || l.b === id) && !seenLinks.has(l.id)) { seenLinks.add(l.id); const o = per(l.a === id ? l.b : l.a).name; box.append(slot('anniversary', l.id, [l.a, l.b], 'Anniversary with ' + o, l.day, dayPick(l.day, 'Anniversary with ' + o))); }
+  $('dList').refill(...order.map((id) => {
+    const p = per(id), box = el('div', 'unit'); box.put(el('h3', '', p.name));
+    if (hint(id)) box.put(el('p', 'soft', hint(id)));
+    box.put(slot('birthday', id, [id], 'Birthday', p.bday, dayPick(p.bday, p.name + '’s birthday')));
+    if (p.passed) box.put(slot('yahrzeit', id, [id], 'Yahrzeit', p.yahrzeit, hebPick(p.yahrzeit)));
+    for (const l of data.links) if (l.kind === 'partner' && l.type !== 'former' && (l.a === id || l.b === id) && !seenLinks.has(l.id)) { seenLinks.add(l.id); const o = per(l.a === id ? l.b : l.a).name; box.put(slot('anniversary', l.id, [l.a, l.b], 'Anniversary with ' + o, l.day, dayPick(l.day, 'Anniversary with ' + o))); }
     box.dataset.name = plain([p.name, p.nick, p.maiden].join(' ')); return box;
   }));
   $('dQ').value = ''; $('dErr').textContent = ''; sift(); countDays(); $('days').showModal(); $('days').scrollTop = 0;
@@ -154,16 +154,16 @@ function drawCal() {
   $('cAdd').hidden = !canTree(); $('cGet').hidden = !data.book.cal || !D.dates(data.people, data.links).length;
   const whose = el('button', 'pill', calOf ? per(calOf).name + '’s family' : 'Everyone'); whose.type = 'button';
   whose.onclick = async () => { const id = await choose('Whose family?', data.people.filter((p) => T.kids.get(p.id).length || T.mates.get(p.id).length).map((p) => p.id), 'Everyone'); if (id === undefined) return; calOf = id; drawCal(); };
-  $('cPick').replaceChildren(whose, ...Object.keys(NAMES).filter((n) => all.some((e) => e.kind === n)).map((n) => { const b = el('button', 'pill ' + n); b.type = 'button'; b.innerHTML = ICON[n]; b.append(' ' + NAMES[n]); b.setAttribute('aria-pressed', !kinds.has(n)); b.onclick = () => { kinds.has(n) ? kinds.delete(n) : kinds.add(n); drawCal(); }; return b; }));
+  $('cPick').refill(whose, ...Object.keys(NAMES).filter((n) => all.some((e) => e.kind === n)).map((n) => { const b = el('button', 'pill ' + n); b.type = 'button'; b.innerHTML = ICON[n]; b.put(' ' + NAMES[n]); b.setAttribute('aria-pressed', !kinds.has(n)); b.onclick = () => { kinds.has(n) ? kinds.delete(n) : kinds.add(n); drawCal(); }; return b; }));
   let month = ''; const out = [];
   for (const e of list) {
     const m = say(e.n, { month: 'long', year: 'numeric' }); if (m !== month) { month = m; out.push(el('h3', 'month', m)); }
     const b = el('button', 'date ' + e.kind), tile = el('span', 'tile'), txt = el('span'), far = e.n - t; b.type = 'button';
-    tile.append(el('b', '', say(e.n, { day: 'numeric' })), el('small', '', say(e.n, { weekday: 'short' }))); txt.append(el('strong', '', e.title), el('small', '', [far === 0 ? 'Today' : far === 1 ? 'Tomorrow' : far < 31 ? 'In ' + far + ' days' : '', e.note].filter(Boolean).join('. ')));
-    const ic = el('span', 'mark'); ic.innerHTML = ICON[e.kind]; if (far === 0) b.classList.add('now'); b.append(tile, txt, ic); b.onclick = () => { $('cal').close(); showPerson(e.ids[0]); }; out.push(b);
+    tile.put(el('b', '', say(e.n, { day: 'numeric' })), el('small', '', say(e.n, { weekday: 'short' }))); txt.put(el('strong', '', e.title), el('small', '', [far === 0 ? 'Today' : far === 1 ? 'Tomorrow' : far < 31 ? 'In ' + far + ' days' : '', e.note].filter(Boolean).join('. ')));
+    const ic = el('span', 'mark'); ic.innerHTML = ICON[e.kind]; if (far === 0) b.classList.add('now'); b.put(tile, txt, ic); b.onclick = () => { $('cal').close(); showPerson(e.ids[0]); }; out.push(b);
   }
   if (!list.length) out.push(el('p', 'empty', all.length ? 'Nothing to show with these choices.' : calOf ? 'No dates in this family yet.' : canTree() ? 'No dates yet. Add the first birthday, anniversary or yahrzeit.' : 'No dates yet.'));
-  $('cList').replaceChildren(...out);
+  $('cList').refill(...out);
 }
 $('tCal').onclick = () => { closePerson(); stopTour(); drawCal(); $('cal').showModal(); $('cal').scrollTop = 0; };
 $('cX').onclick = () => $('cal').close(); $('cAdd').onclick = openDays; $('gX').onclick = () => $('get').close();

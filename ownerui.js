@@ -63,7 +63,7 @@ function planNow() {
 function drawImport() {
   const p = planNow(), fill = new Map(p.fill.map((x) => [x.id, x])), fresh = new Map(p.people.map((x) => [x.id, x])), add = (t, l) => l.length ? [el('h3', 'month', t), ...l] : [];
   const who = new Map(imp.file.people.map((x) => [x.id, x.name])), kin = (id) => { const l = imp.file.links, ps = l.filter((x) => x.kind === 'parent' && x.b === id).map((x) => who.get(x.a)), ms = l.filter((x) => x.kind === 'partner' && (x.a === id || x.b === id)).map((x) => who.get(x.a === id ? x.b : x.a)), ks = l.filter((x) => x.kind === 'parent' && x.a === id).map((x) => who.get(x.b)); return ps.length ? 'child of ' + ps.join(' and ') : ms.length ? 'with ' + ms[0] : ks.length ? 'parent of ' + ks[0] : 'not connected to anyone'; };
-  const heb = (x, y) => { if (!$('iHeb').checked || x.dead === null || imp.off.has(x.id)) return ''; const l = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.checked = !imp.noHeb.has(x.id); c.onchange = () => { c.checked ? imp.noHeb.delete(x.id) : imp.noHeb.add(x.id); drawImport(); }; l.append(c, ' Yahrzeit' + (y ? ': ' + D.sayHeb(y) : '')); return l; };
+  const heb = (x, y) => { if (!$('iHeb').checked || x.dead === null || imp.off.has(x.id)) return ''; const l = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.checked = !imp.noHeb.has(x.id); c.onchange = () => { c.checked ? imp.noHeb.delete(x.id) : imp.noHeb.add(x.id); drawImport(); }; l.put(c, ' Yahrzeit' + (y ? ': ' + D.sayHeb(y) : '')); return l; };
   const facts = (f) => [f.name && F.years(f), f.bday && 'birthday ' + D.sayDay(f.bday), f.maiden && 'last name at birth ' + f.maiden, !f.name && (f.born || f.died) && 'years', !f.name && f.passed && 'passed away', f.note].filter(Boolean).join(', ');
   const btn = (t, f) => { const b = el('button', '', t); b.type = 'button'; b.onclick = f; return b; };
   const other = async (x) => { const free = data.people.filter((q) => ![...imp.same.values()].includes(q.id)).map((q) => q.id), id = await choose('Who is ' + x.name + '?', free, 'Someone new'); if (id === undefined) return; id ? imp.same.set(x.id, id) : imp.same.delete(x.id); imp.off.delete(x.id); imp.sure.add(x.id); drawImport(); };
@@ -72,15 +72,15 @@ function drawImport() {
     const r = el('div', 'pair'), t = el('div'), c = el('input');
     if (imp.same.has(x.id)) {
       const f = fill.get(imp.same.get(x.id)); if (!imp.sure.has(x.id)) { r.classList.add('ask'); check++; }
-      t.append(el('strong', '', x.name === per(imp.same.get(x.id)).name ? x.name : x.name + ' is ' + per(imp.same.get(x.id)).name), el('small', '', (imp.sure.has(x.id) ? '' : 'Please check this one. ') + (f && facts(f) ? 'Adds ' + facts(f) : 'Nothing to add')), heb(x, f && f.yahrzeit)); r.append(t, btn('Change', () => other(x))); imp.sure.has(x.id) ? sames.push(r) : sames.unshift(r);
+      t.put(el('strong', '', x.name === per(imp.same.get(x.id)).name ? x.name : x.name + ' is ' + per(imp.same.get(x.id)).name), el('small', '', (imp.sure.has(x.id) ? '' : 'Please check this one. ') + (f && facts(f) ? 'Adds ' + facts(f) : 'Nothing to add')), heb(x, f && f.yahrzeit)); r.put(t, btn('Change', () => other(x))); imp.sure.has(x.id) ? sames.push(r) : sames.unshift(r);
     } else {
       const f = fresh.get(imp.ids.get(x.id)); c.type = 'checkbox'; c.checked = !imp.off.has(x.id); c.setAttribute('aria-label', 'Add ' + x.name); c.onchange = () => { c.checked ? imp.off.delete(x.id) : imp.off.add(x.id); drawImport(); };
-      t.append(el('strong', '', x.name), el('small', '', [kin(x.id), f ? facts(f) : 'left out'].filter(Boolean).join('. ')), heb(x, f && f.yahrzeit)); r.append(c, t, btn('Already here', () => other(x))); news.push(r);
+      t.put(el('strong', '', x.name), el('small', '', [kin(x.id), f ? facts(f) : 'left out'].filter(Boolean).join('. ')), heb(x, f && f.yahrzeit)); r.put(c, t, btn('Already here', () => other(x))); news.push(r);
     }
   }
   const at = $('imp').scrollTop;
   $('iSum').textContent = imp.file.people.length + ' people in the file. ' + imp.same.size + ' are already on your tree and ' + p.people.length + ' are new.' + (check ? ' Please check the ' + (check === 1 ? 'one' : check) + ' marked in yellow.' : '') + (p.clash.length ? ' Some people already have two parents here, so other parents in the file are left out.' : '');
-  $('iList').replaceChildren(...add('Already on your tree', sames), ...add('New people', news)); $('imp').scrollTop = at;
+  $('iList').refill(...add('Already on your tree', sames), ...add('New people', news)); $('imp').scrollTop = at;
   $('iHebSay').hidden = !$('iHeb').checked; const work = p.people.length || p.fill.length || p.links.length || p.days.length; $('iGo').disabled = !work; $('iGo').textContent = p.people.length ? 'Import ' + p.people.length + (p.people.length === 1 ? ' person' : ' people') : 'Import'; return p;
 }
 $('iHeb').onchange = drawImport;
@@ -94,4 +94,4 @@ $('iGo').onclick = async () => {
   } catch (e) { $('iErr').textContent = e.message; }
   busy = false; if (imp) drawImport();
 };
-if (data) { window.onTree(); if (famLink) { famLink = false; openLockDone(); } if (seeText) { const s = seeText; seeText = ''; openSeen(s); } }
+if (data) { tryPart(window.onTree); if (famLink) { famLink = false; openLockDone(); } if (seeText) { const s = seeText; seeText = ''; openSeen(s); } }

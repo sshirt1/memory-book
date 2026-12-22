@@ -79,6 +79,24 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
 #show.idle { cursor:none; } #show.idle #showBar { opacity:0; pointer-events:none; }
 #view figcaption { position:absolute; left:0; right:0; bottom:0; color:#fff; background:rgba(0,0,0,.6); text-align:center; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); font-size:18px; } #view figcaption:empty { display:none; }
 .printOnly { display:none; }
+#tree { position:fixed; inset:0; display:flex; flex-direction:column; background:var(--bg); }
+.bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:calc(10px + env(safe-area-inset-top)) 12px 6px; }
+.bar button { padding:10px 14px; min-height:48px; font-size:17px; } .bar h2 { margin:0; flex:1 1 auto; font-size:24px; }
+#tHint { margin:0; padding:0 14px 8px; color:var(--soft); font-size:16px; }
+#treeWrap { position:relative; flex:1 1 0; min-height:0; }
+#treePic { position:absolute; inset:0; overflow:auto; border-top:1px solid var(--line); touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; display:flex; }
+#treePic svg { display:block; flex:none; margin:auto; } #treePic [data-id] { cursor:pointer; } #treePic [data-id]:focus-visible { outline:3px solid var(--sun); }
+#zoom { position:absolute; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); display:flex; gap:6px; } #zoom button { min-width:52px; padding:8px 12px; box-shadow:0 1px 5px rgba(0,0,0,.2); }
+#looseBox { padding:10px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--page); max-height:26vh; overflow:auto; }
+h3 { font-size:17px; margin:20px 0 8px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; } .chip { min-height:48px; padding:8px 14px; text-align:left; border-width:1.5px; border-color:var(--line); color:var(--ink); overflow-wrap:anywhere; } .chip small { display:block; font-weight:400; font-size:15px; color:var(--soft); }
+#chList { display:grid; gap:8px; margin:14px 0; }
+.soft { color:var(--soft); margin:0; } .rel { font:italic 20px/1.4 var(--serif); color:var(--deep); margin:6px 0 0; } .mem { font-family:var(--serif); border-left:3px solid var(--sun); padding-left:12px; white-space:pre-line; overflow-wrap:anywhere; }
+.face { width:110px; height:110px; border-radius:50%; object-fit:cover; display:block; margin-bottom:12px; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } dialog select { width:100%; } summary { font-weight:600; min-height:48px; padding:12px 0; cursor:pointer; }
+.radios { display:flex; flex-wrap:wrap; gap:4px 18px; } .radios label { margin:0; font-weight:400; display:flex; gap:8px; align-items:center; min-height:46px; } .radios input { width:24px; height:24px; }
+.fix { border-top:1px solid var(--line); padding:12px 0; } .fix p { margin:4px 0 8px !important; overflow-wrap:anywhere; }
+#treeSheet { display:none; }
 #view { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#102225; }
 #view img { width:100%; height:100%; object-fit:contain; display:block; }
 #view button { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; }
@@ -96,6 +114,7 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
   article .body { font-size:13pt; orphans:3; widows:3; }
   article .who { break-inside:avoid; } .photos figure { break-inside:avoid; } .printOnly { display:block; } .audio audio, .audio span:not(.printOnly) { display:none; }
   .photos img, .photos.one img { aspect-ratio:auto; max-height:85mm; object-fit:contain; }
+  #tree { display:none; } body.treeSheet main { display:none; } body.treeSheet #treeSheet { display:block; } #treeSheet svg { width:100%; max-height:185mm; }
   body.sign main { display:none; }
   body.sign #sign { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; height:240mm; }
   #sign h1 { font-size:44pt; } #sign p { font:20pt/1.4 var(--serif); margin:20pt 0; max-width:150mm; } #sign svg { width:95mm; height:95mm; }
@@ -114,6 +133,7 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
     </header>
     <div class="noprint">
       <button class="main big" id="add">Add a memory</button>
+      <button class="big" id="treeBtn" style="margin-top:12px" hidden>Family tree</button>
       <button class="big" id="play" style="margin-top:12px">Play as a slideshow</button>
       <p class="note" id="closed" hidden>This book is closed to new memories, but you can still read it.</p>
       <div class="note" id="saveLink" hidden>
@@ -130,6 +150,7 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
           <button id="copyGuest">Copy guest link</button>
           <button id="backup">Download a full backup</button>
         </div>
+        <div id="fixes" hidden><h3>Corrections people suggested for the tree</h3><div id="fixList"></div></div>
       </section>
     </div>
     <div class="find noprint" id="find" hidden>
@@ -149,6 +170,7 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
   <input type="text" id="name" maxlength="60" autocomplete="name">
   <label for="rel">How did you know them? <span>(optional)</span></label>
   <input type="text" id="rel" maxlength="80" placeholder="Cousin, neighbor, friend from work…">
+  <div id="whoBox" hidden><label for="whoAmI">Which one are you on the family tree? <span>(optional)</span></label><select id="whoAmI"></select></div>
   <label for="body">Your memory</label>
   <textarea id="body" maxlength="10000"></textarea>
   <div id="voice">
@@ -171,8 +193,9 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
   <label for="bTitle">Title</label><input type="text" id="bTitle" maxlength="80">
   <label for="bIntro">Words under the title</label><textarea id="bIntro" maxlength="600" style="min-height:120px"></textarea>
   <label class="check"><input type="checkbox" id="bOpen"> People can add and change memories</label>
-  <label class="check"><input type="checkbox" id="bApprove"> I approve memories before others see them</label>
+  <label class="check"><input type="checkbox" id="bApprove"> I approve memories before others see them (not the family tree)</label>
   <label class="check"><input type="checkbox" id="bAlerts"> Alert my phone when someone adds one</label>
+  <label class="check"><input type="checkbox" id="bTree"> Guests can add people to the family tree</label>
   <button type="button" id="alertTest">Send me a test alert</button>
   <label>Main photo</label>
   <input type="file" id="coverFile" accept="image/*" hidden>
@@ -181,6 +204,43 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
   <div class="row"><button class="main" id="bSave">Save</button><button type="button" id="bCancel">Cancel</button></div>
 </form></dialog>
 
+<section id="tree" aria-label="Family tree" hidden>
+  <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div>
+  <p id="tHint"></p>
+  <div id="treeWrap"><div id="treePic"></div><div id="zoom"><button id="zOut" aria-label="Smaller">−</button><button id="zIn" aria-label="Bigger">+</button><button id="zAll">Fit</button></div></div>
+  <div id="looseBox" hidden><h3 style="margin-top:0">Not connected yet: tap someone if you know how they fit</h3><div class="chips" id="loose"></div></div>
+</section>
+<div id="treeSheet"></div>
+
+<dialog id="person" aria-labelledby="pH"><div class="in"><div id="pBody"></div><div class="row"><button id="pX" class="main">Close</button></div></div></dialog>
+<dialog id="nDlg" aria-labelledby="nH"><form class="in" novalidate>
+  <h2 id="nH"></h2>
+  <div id="nPicked" class="note" hidden><strong id="nPickedName"></strong><div class="row"><button type="button" id="nUnpick">Someone else</button></div></div>
+  <div id="nNew">
+    <label for="nName">Name <span>(for children, a first name is enough)</span></label><input type="text" id="nName" maxlength="60" autocomplete="off">
+    <div id="nSame" class="note" hidden>Already on the tree? Tap to connect them, so they aren't added twice.<div class="chips" id="nSameList" style="margin-top:10px"></div></div>
+  </div>
+  <div id="nHow"></div>
+  <div id="nNoteBox"><label for="nNote">How might they be related? <span>(optional)</span></label><input type="text" id="nNote" maxlength="200" placeholder="Sally's cousin, I think"></div>
+  <details id="nMore"><summary>More about them (optional)</summary>
+    <label>Which words fit them?</label>
+    <div class="radios"><label><input type="radio" name="sex" value="f"> Sister, aunt…</label><label><input type="radio" name="sex" value="m"> Brother, uncle…</label><label><input type="radio" name="sex" value=""> Neither, or not sure</label></div>
+    <div class="two"><div><label for="nNick">Nickname</label><input type="text" id="nNick" maxlength="40"></div><div><label for="nMaiden">Last name at birth</label><input type="text" id="nMaiden" maxlength="40"></div></div>
+    <label class="check"><input type="checkbox" id="nPassed"> They have passed away</label>
+    <div class="two" id="nYears" hidden><div><label for="nBorn">Year born</label><input type="text" id="nBorn" maxlength="4" inputmode="numeric"></div><div><label for="nDied">Year died</label><input type="text" id="nDied" maxlength="4" inputmode="numeric"></div></div>
+    <label>Photo</label><img id="nFace" class="face" alt="Chosen photo" hidden><input type="file" id="nFile" accept="image/*" hidden>
+    <div class="row" style="margin-top:0"><button type="button" id="nPhoto">Choose a photo</button><button type="button" class="bad" id="nPhotoDel" hidden>Remove photo</button></div>
+  </details>
+  <p class="err" id="nErr" role="alert"></p>
+  <div class="row"><button class="main" id="nSave">Save</button><button type="button" id="nX">Cancel</button><button type="button" id="nFrom">Pick someone already on the tree</button></div>
+</form></dialog>
+<dialog id="wires" aria-label="Connections"><div class="in"><h2>Fix a connection</h2><p>Disconnect what's wrong, then add it again the right way.</p><div id="wList"></div><div class="row"><button id="wX" class="main">Done</button></div></div></dialog>
+<dialog id="fix" aria-labelledby="fT"><div class="in"><h2 id="fT"></h2><textarea id="fBody" maxlength="500" style="min-height:120px" aria-labelledby="fT"></textarea><p class="err" id="fErr" role="alert"></p><div class="row"><button id="fSend" class="main">Send</button><button id="fX">Cancel</button></div></div></dialog>
+<dialog id="export" aria-labelledby="eH"><div class="in"><h2 id="eH">Save or print the tree</h2>
+  <div class="row"><button id="ePng">Save as a picture</button><button id="ePdf">Print, or save as PDF</button><button id="eGed">Family tree file (GEDCOM)</button></div>
+  <p class="soft" style="margin-top:14px">The family tree file is for importing into Ancestry, MyHeritage and similar sites.</p><p class="soft" id="eLoose" style="margin-top:10px"></p><p class="err" id="eErr" role="alert"></p><div class="row"><button id="eX" class="main">Close</button></div></div></dialog>
+<dialog id="choose" aria-labelledby="chT"><div class="in"><h2 id="chT"></h2><input type="search" id="chQ" placeholder="Type a name" aria-label="Type a name" style="width:100%"><div id="chList"></div><div class="row"><button id="chNone"></button><button id="chX">Cancel</button></div></div></dialog>
+
 <dialog id="ask" aria-labelledby="askT"><div class="in"><h2 id="askT"></h2><p id="askB"></p>
   <div class="row"><button class="bad" id="askY"></button><button id="askN">Go back</button></div></div></dialog>
 <dialog id="view" aria-label="Photo"><img alt=""><figcaption></figcaption><button>Close</button></dialog>
@@ -188,6 +248,7 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
 <div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
+<script src="./tree.js"></script>
 <script>
 'use strict';
 const API = 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book';
@@ -201,6 +262,8 @@ const store = {
 const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'); };
 const WHY = {
+  gone_person: 'That person isn\'t on the tree anymore.', not_yours_person: 'Only the person who added this can change it. You can suggest a correction instead.', tree_closed: 'The family tree is closed to changes.', full_tree: 'The family tree is full.',
+  others_connected: 'Other people have connected relatives to them, so only the person who runs this book can remove them.', loop: 'That would make someone their own ancestor. Please check who is the parent and who is the child.',
   no_book: 'This link isn\'t complete. Please scan the QR code again.', closed: 'This book is closed to changes.',
   not_yours: 'Only the person who wrote this can change it.', gone: 'This memory was removed.', no_name: 'Please fill in the name.',
   full: 'The book is full. Please tell the person who made it.', busy: 'Lots of people are writing right now. Please try again in a minute.',
@@ -269,6 +332,7 @@ function render() {
   $('play').hidden = !entries.some((e) => !e.waiting);
   $('find').hidden = entries.length < 4;
   drawList();
+  if (window.onTree) window.onTree();
 }
 
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2.5 12 2.5 8.3 2.5 5.4 4.8 3.2 7.5 3.2c1.8 0 3.5 1 4.5 2.6 1-1.6 2.7-2.6 4.5-2.6 2.7 0 5 2.2 5 5.1 0 3.7-2.5 7.2-9.5 12.7z"/></svg>';
@@ -316,6 +380,7 @@ function drawList() {
     w.append(el('small', '', [e.relation, when(e)].filter(Boolean).join(' · ')));
     a.append(w);
     const r = el('div', 'row noprint');
+    const onTree = e.person && data.people.some((p) => p.id === e.person);
     if (!e.waiting) {
       const h = el('button', 'heart'), draw = () => { h.innerHTML = HEART; h.append(String(e.hearts || 'Love this')); h.setAttribute('aria-pressed', e.hearted); h.setAttribute('aria-label', 'Love this memory from ' + e.name + ', ' + e.hearts + (e.hearts === 1 ? ' heart' : ' hearts')); };
       draw();
@@ -342,6 +407,7 @@ function drawList() {
       };
       r.append(ed, de);
     }
+    if (onTree) { const t = el('button', '', 'See on the tree'); t.onclick = () => { openTree(); centerOn(e.person); showPerson(e.person); }; r.append(t); }
     if (r.children.length) a.append(r);
     return a;
   }));
@@ -375,13 +441,14 @@ async function shrink(file, max = 1600) {
 
 // ---- writing and editing
 let ed = null;   // { id, isNew, photos: [{ id, url, blob? }], gone: [ids], start }
-const formNow = () => JSON.stringify([$('name').value, $('rel').value, $('body').value]);
+const formNow = () => JSON.stringify([$('name').value, $('rel').value, $('body').value, $('whoAmI').value]);
 const changed = () => formNow() !== ed.start || ed.gone.length || ed.photos.some((p) => p.blob || p.caption !== p.was) || ed.voice || ed.voiceGone;
 function openEdit(e) {
   const d = !e && store.get(k + '.draft') || {};
   ed = { id: e ? e.id : uuid(), isNew: !e, photos: e ? e.photos.map((p) => ({ ...p, was: p.caption })) : [], gone: [], had: e ? e.audio : null, voice: null, voiceGone: false };
   $('editH').textContent = e ? 'Edit this memory' : 'Add a memory';
   $('name').value = e ? e.name : d.name || store.get(k + '.name') || ''; $('rel').value = e ? e.relation : d.rel || ''; $('body').value = e ? e.body : d.body || '';
+  $('whoAmI').value = (e ? e.person : store.get(k + '.me')) || '';
   ed.start = formNow();
   $('editErr').textContent = $('recErr').textContent = ''; drawPicks(); drawVoice(); $('edit').showModal(); $('edit').scrollTop = 0;
 }
@@ -427,7 +494,8 @@ $('edit').querySelector('form').onsubmit = async (ev) => {
   const wasNew = ed.isNew; let saved = false, kept = true;
   try {
     kept = needToken();
-    await call({ action: 'save', id: ed.id, isNew: ed.isNew, name, relation: $('rel').value, body });
+    await call({ action: 'save', id: ed.id, isNew: ed.isNew, name, relation: $('rel').value, body, person: $('whoAmI').value });
+    if (wasNew && $('whoAmI').value && !store.get(k + '.me')) store.set(k + '.me', $('whoAmI').value);
     saved = true; ed.isNew = false; ed.start = formNow(); store.set(k + '.draft', null); store.set(k + '.name', wasNew ? name : store.get(k + '.name'));
     for (const id of [...ed.gone]) { await call({ action: 'photo_delete', entry: ed.id, id }); ed.gone = ed.gone.filter((x) => x !== id); }
     for (const p of ed.photos) if (!p.blob && p.caption !== p.was) { await call({ action: 'caption', entry: ed.id, id: p.id, caption: p.caption }); p.was = p.caption; }
@@ -552,13 +620,13 @@ $('keep').onclick = () => share(link('&me=' + tokens.join('.')), 'My private lin
 $('copyGuest').onclick = () => share(link(), data.book.title, 'Guest link copied.');
 $('editBook').onclick = () => {
   $('bTitle').value = data.book.title; $('bIntro').value = data.book.intro; $('bOpen').checked = data.book.open;
-  $('bApprove').checked = data.book.approve; $('bAlerts').checked = data.book.alerts;
+  $('bApprove').checked = data.book.approve; $('bAlerts').checked = data.book.alerts; $('bTree').checked = data.book.treeOpen;
   $('coverDel').hidden = !data.book.cover; $('bookErr').textContent = ''; $('bookDlg').showModal();
 };
 $('bCancel').onclick = () => $('bookDlg').close();
 $('bookDlg').querySelector('form').onsubmit = async (ev) => {
   ev.preventDefault(); $('bSave').disabled = true; $('bookErr').textContent = '';
-  try { await call({ action: 'book', title: $('bTitle').value, intro: $('bIntro').value, open: $('bOpen').checked, approve: $('bApprove').checked, alerts: $('bAlerts').checked }); $('bookDlg').close(); toast('Saved.'); await load(true); } catch (e) { $('bookErr').textContent = e.message; }
+  try { await call({ action: 'book', title: $('bTitle').value, intro: $('bIntro').value, open: $('bOpen').checked, approve: $('bApprove').checked, alerts: $('bAlerts').checked, treeOpen: $('bTree').checked }); $('bookDlg').close(); toast('Saved.'); await load(true); } catch (e) { $('bookErr').textContent = e.message; }
   $('bSave').disabled = false;
 };
 $('coverPick').onclick = () => $('coverFile').click();
@@ -615,6 +683,7 @@ $('backup').onclick = async () => {
       const w = put(a, 'p'); put(w, 'strong', e.name); put(w, 'br'); put(w, 'small', [e.relation, when(e), e.hearts ? e.hearts + (e.hearts === 1 ? ' heart' : ' hearts') : '', e.waiting ? 'not approved yet' : ''].filter(Boolean).join(' · '));
     }
     files.push({ name: 'Open this - memories.html', bytes: new TextEncoder().encode('<!DOCTYPE html>\n' + doc.documentElement.outerHTML) });
+    files.push(...await window.treeFiles());
     let next = 0, done = 0, lost = 0;
     await Promise.all(Array.from({ length: 4 }, async () => {
       while (next < jobs.length) {
@@ -649,5 +718,6 @@ window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();
 </script>
+<script src="./treeui.js"></script>
 </body>
 </html>

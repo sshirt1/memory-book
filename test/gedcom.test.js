@@ -42,4 +42,6 @@ const m = I.match(file, people, links); assert.deepStrictEqual([1, 2, 3, 4, 5].m
 const pl = I.plan(file, people, links, new Map([...m].map(([k, v]) => [k, v.id])), new Map([['@I4@', 'n']]), new Set(['@I1@']));
 assert.deepStrictEqual(pl.people.map((x) => x.name), ['Old Hill']); assert.deepStrictEqual(pl.links.map((l) => [l.a, l.b]), [['n', 'a']]); assert.deepStrictEqual(pl.days, [{ id: 'm', day: '06-10' }]);
 const f = (id) => pl.fill.find((x) => x.id === id); assert.strictEqual(f('a').note, 'Also known as Morty Hill.'); assert.strictEqual(f('a').yahrzeit, 'Sivan 29'); assert.strictEqual(f('b').bday, undefined); assert.strictEqual(f('b').maiden, 'Lake'); assert(pl.fill.every((x) => !('name' in x)));
-assert.throws(() => I.read('hello')); console.log('import: all good');
+assert.throws(() => I.read('hello')); { const f = I.read('0 HEAD\n0 @A@ INDI\n1 NAME Bea Lou /Oak/\n0 @B@ INDI\n1 NAME Ann /Oak/\n0 TRLR'), P = (id, name) => ({ id, name, maiden: '', nick: '', note: '', sex: '', bday: '' });
+  const f2 = I.plan(f, [P('x', 'Bea Lou'), P('y', 'Ann Elm')], [], new Map([['@A@', 'x'], ['@B@', 'y']]), new Map()).fill; assert.deepStrictEqual(f2, [{ id: 'y', maiden: 'Oak' }]); }
+console.log('import: all good');

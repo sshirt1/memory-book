@@ -88,7 +88,9 @@ globalThis.FamilyImport = (() => {
       const id = to(p.id); if (!id) continue; const s = by.get(id);
       if (!s) { out.people.push({ id, name: p.name, maiden: '', nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, note: '', bday: p.bday, yahrzeit: hebOf(p) }); continue; }
       const now = last(s.name), f = {}, put = (k, v) => { if (v && !s[k]) f[k] = v; };
-      put('sex', p.sex); put('bday', p.bday); if (p.surname && now && !now.split('-').includes(plain(p.surname)) && plain(p.surname) !== now) put('maiden', p.surname.slice(0, 40));
+      put('sex', p.sex); put('bday', p.bday);
+      // a last name at birth, unless the tree only has their first names
+      if (p.surname && now && plain(s.name) !== plain(p.first) && !now.split('-').includes(plain(p.surname)) && plain(p.surname) !== now) put('maiden', p.surname.slice(0, 40));
       if (p.passed && !s.passed) f.passed = true;
       if (p.passed) { put('born', p.born); put('died', p.died); put('yahrzeit', hebOf(p)); if (p.first && !p.firsts.some((x) => sameFirst(x, s.name)) && !plain(s.note + s.nick).includes(words(p.first)[0])) put('note', ('Also known as ' + p.name + '.').slice(0, 200)); }
       if (Object.keys(f).length) out.fill.push({ id, ...f });

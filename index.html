@@ -138,14 +138,14 @@ input[type=date] { width:100%; font:18px/1.4 system-ui,-apple-system,sans-serif;
 @media (max-width:560px) { #many .two { grid-template-columns:1fr; gap:0; } }
 .col { flex-direction:column; } .btn { display:block; text-align:center; text-decoration:none; } .btn.main { background:var(--deep); color:#fff; }
 #cal { height:min(100%,900px); } #cBar { height:8px; border-radius:4px; background:var(--bg); overflow:hidden; margin-top:8px; } #cBar i { display:block; height:100%; background:var(--sun); border-radius:4px; transition:width .6s; }
-.pill { min-height:46px; padding:8px 16px; border-radius:24px; font-size:16px; border-color:var(--line); color:var(--ink); } .pill[aria-pressed=false] { opacity:.5; text-decoration:line-through; }
+.pill { min-height:46px; padding:8px 16px; border-radius:24px; font-size:16px; border-color:var(--line); color:var(--ink); } .pill[aria-pressed=false] { opacity:.5; text-decoration:line-through; } .pill.who.on { background:var(--deep,#1d5257); color:#fff; border-color:transparent; } #nWhoBox, #vBox { margin-top:16px; } #partBar select { flex:0 1 auto; width:auto; max-width:100%; min-height:44px; font-size:16px; }
 .month { font:600 22px/1.2 var(--serif); margin:28px 0 10px; } .empty { padding:32px 0; text-align:center; color:var(--soft); }
 .date { display:flex; align-items:center; gap:14px; width:100%; text-align:left; border:0; background:var(--c2); color:var(--ink); border-radius:16px; padding:10px 14px 10px 10px; margin-bottom:8px; font-weight:400; } .date > span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; } .date strong { display:block; } .date small { display:block; font-size:15px; color:var(--soft); line-height:1.35; }
 .tile { flex:none; width:56px; height:56px; border-radius:12px; background:var(--c); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; } .tile b { font-size:22px; line-height:1.1; } .date .tile small { color:#fff; font-size:13px; } .mark { color:var(--c); } .mark .ic { width:26px; height:26px; }
 .memory { --c:#5d6b72; --c2:#eff2f3; } .birthday { --c:#c2473d; --c2:#fcefed; } .anniversary { --c:#97640f; --c2:#fdf5e3; } .yahrzeit { --c:#2c5a8c; --c2:#ecf2f9; } .date.now { outline:3px solid var(--sun); } .pill .ic { color:var(--c); }
 .pair { display:flex; gap:10px; align-items:flex-start; border-top:1px solid var(--line); padding:12px 0; } .pair > input { width:26px; height:26px; margin:2px 0 0; flex:none; } .pair > div { flex:1; min-width:0; overflow-wrap:anywhere; } .pair small { display:block; color:var(--soft); font-size:15px; line-height:1.4; } .pair button { min-height:44px; padding:6px 12px; font-size:15px; border-color:var(--line); flex:none; } .pair.ask { background:#fff6e0; margin:0 -10px; padding:12px 10px; border-radius:10px; }
 #partBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; background:#fff6e0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); } #partBar[hidden] { display:none; } #partBar p { margin:0; flex:1 1 220px; font-size:17px; line-height:1.3; overflow-wrap:anywhere; } #partBar span { color:var(--soft); white-space:nowrap; } #partBar button { min-height:44px; padding:8px 14px; font-size:16px; }
-#paKinds input { flex:none; } #paKinds small { display:block; color:var(--soft); font-size:15px; font-weight:400; line-height:1.35; }
+#paKinds input , #nWhoBox input , #vBox input { flex:none; } #paKinds small , #nWhoBox small , #vBox small { display:block; color:var(--soft); font-size:15px; font-weight:400; line-height:1.35; }
 .orow { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); padding:8px 0; } .orow > span { width:1.6em; color:var(--soft); text-align:right; flex:none; } .orow strong { flex:1; min-width:0; overflow-wrap:anywhere; } .orow small { display:block; font-weight:400; color:var(--soft); font-size:15px; } .orow button { width:52px; min-height:48px; padding:0; font-size:22px; flex:none; } .orow button:disabled { opacity:.25; }
 #acPhone.on { background:#e6f1ea; } #acPhone ol { padding-left:1.3em; margin:8px 0 0; } #acPhone li { margin:6px 0; } #apKinds .ic { width:24px; height:24px; vertical-align:-5px; } #apKinds input, #apWhen input { flex:none; } #acPwBox { margin-top:24px; border-top:1px solid var(--line); padding-top:8px; } #acPwBox summary { font-weight:600; padding:12px 0; cursor:pointer; } #apWho select { max-width:48%; }
 /* the home page */
@@ -221,7 +221,7 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
           <button id="impBtn">Import from Ancestry</button>
           <button id="backup">Download a full backup</button>
         </div>
-        <div id="fixes" hidden><h3>Corrections people suggested for the tree</h3><div id="fixList"></div></div>
+        <div id="fixes" hidden><h3>For you to check</h3><div id="fixList"></div></div>
       </section>
     </div>
     <div class="find noprint" id="find" hidden>
@@ -275,7 +275,7 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
 
 <section id="tree" aria-label="Family tree" hidden>
   <div class="bar"><button id="tBack">Back</button><h2>Family tree</h2><button id="tAdd" class="main">Add someone</button><button id="tLock" class="main" hidden>Unlock</button><div id="tMore"><button id="tTour">Take a tour</button><button id="tPart">Show part</button><button id="tCal">Calendar</button><button id="tMany">Add many</button><button id="tFind">Find</button><button id="tMe"></button><button id="tExport">Save or print</button></div></div>
-  <div id="partBar" hidden><p><strong id="paWhat"></strong> <span id="paN"></span></p><button id="paAll" class="main">Whole tree</button><button id="paEdit">Change</button><button id="paSave">Save or print</button><button id="paShare">Share</button></div>
+  <div id="partBar" hidden><p><strong id="paWhat"></strong> <span id="paN"></span></p><select id="paSize" aria-label="How much to show"><option value="1">Closest family</option><option value="2">With grandparents’ families</option><option value="3">With great-grandparents’ families</option><option value="0">The whole tree</option></select><button id="paMine" class="main">My family</button><button id="paAll" class="main">Whole tree</button><button id="paEdit">Change</button><button id="paSave">Save or print</button><button id="paShare">Share</button></div>
   <div id="treeWrap"><div id="treePic"><div id="stage"></div></div><p id="tHint"></p><div id="zoom"><button id="zIn" aria-label="Closer">+</button><button id="zOut" aria-label="Farther">−</button><button id="zAll" aria-label="Show everyone">All</button></div>
     <div id="tour" hidden><h2 id="tuName"></h2><p id="tuSub"></p><p id="tuSay"></p><div class="row"><button id="tuBack">Back</button><button id="tuPause">Pause</button><button id="tuNext">Next</button><button id="tuStop">Stop</button><span id="tuN"></span></div></div></div>
   <div id="looseBox" hidden><h3 style="margin-top:0">Not connected yet: tap someone if you know how they fit</h3><div class="chips" id="loose"></div></div>
@@ -304,9 +304,11 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
     <label>Photo</label><img id="nFace" class="face" alt="Chosen photo" hidden><input type="file" id="nFile" accept="image/*" hidden>
     <div class="row" style="margin-top:0"><button type="button" id="nPhoto">Choose a photo</button><button type="button" class="bad" id="nPhotoDel" hidden>Remove photo</button></div>
   </details>
+  <div id="nWho" hidden><div id="nWhoOut" class="note" hidden>Everyone with the family link will see them. To keep this side of the family to that side, sign in first.<div class="row"><button type="button" id="nSign">Sign in</button></div></div><div id="nWhoSay"><h3>Who can see them</h3></div><div id="nWhoBox" role="radiogroup" aria-label="Who can see them"></div></div>
   <p class="err" id="nErr" role="alert"></p>
   <div class="row"><button class="main" id="nSave">Save</button><button type="button" id="nX">Cancel</button><button type="button" id="nFrom">Pick someone already on the tree</button></div>
 </form></dialog>
+<dialog id="seenBy" aria-labelledby="vH"><form class="in" novalidate><h2 id="vH"></h2><div id="vBox"></div><label class="check" id="vAllBox"><input type="checkbox" id="vAll"><span id="vAllN"></span></label><p class="err" id="vErr" role="alert"></p><div class="row"><button class="main" id="vGo">Save</button><button type="button" id="vX">Cancel</button></div></form></dialog>
 <dialog id="wires" aria-label="Connections"><div class="in"><h2>Fix a connection</h2><p>Disconnect what's wrong, then add it again the right way.</p><div id="wList"></div><div class="row"><button id="wX" class="main">Done</button></div></div></dialog>
 <dialog id="fix" aria-labelledby="fT"><div class="in"><h2 id="fT"></h2><textarea id="fBody" maxlength="500" style="min-height:120px" aria-labelledby="fT"></textarea><p class="err" id="fErr" role="alert"></p><div class="row"><button id="fSend" class="main">Send</button><button id="fX">Cancel</button></div></div></dialog>
 <dialog id="export" aria-labelledby="eH"><div class="in"><h2 id="eH">Save or print the tree</h2>
@@ -358,16 +360,17 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
       <label for="acPass">Password</label><input type="password" id="acPass" maxlength="100" autocapitalize="none"><p class="soft" id="acTip" style="margin-top:6px">At least 6 letters or numbers. This one is just for you, not the family password.</p>
       <label class="check"><input type="checkbox" id="acSee"> Show what I type</label><p class="err" id="acErr" role="alert"></p><div class="row"><button id="acGo" class="main"></button></div></form>
     <div class="row"><button type="button" id="acSwap"></button></div><p class="soft" id="acForgot" style="margin-top:14px">Forgot your password? The person who runs this book can give you a new one.</p></div>
-  <div id="acIn" hidden><p id="acWho"></p><div id="acPhone" class="facts"></div><p class="err" id="acPhErr" role="alert"></p>
+  <div id="acIn" hidden><p id="acWho"></p><h3>You on the tree</h3><p id="acMeSay"></p><div class="row"><button type="button" id="acMe"></button><button type="button" id="acImp" class="main">Import my side from Ancestry</button></div>
+    <h3>Alerts</h3><div id="acPhone" class="facts"></div><p class="err" id="acPhErr" role="alert"></p>
     <h3>Tell me about</h3><div id="apKinds"></div>
     <h3>When</h3><div id="apWhen"></div><p class="soft">Yahrzeits count from the evening they begin, so “On the day” comes before sunset that evening.</p>
     <label for="apHour">What time</label><select id="apHour"></select>
-    <h3>Whose dates</h3><div id="apWho"></div><div class="row"><button type="button" id="apAdd"></button></div>
+    <label for="apScope">Whose dates</label><select id="apScope"></select><div id="apWho"></div><div class="row"><button type="button" id="apAdd"></button></div>
     <p class="err" id="apErr" role="alert"></p><div class="row stick"><button type="button" id="apSave" class="main">Save my choices</button></div>
     <details id="acPwBox"><summary>My account</summary><label for="acOld">Password now</label><input type="password" id="acOld" maxlength="100" autocomplete="current-password"><label for="acNew">New password</label><input type="password" id="acNew" maxlength="100" autocomplete="new-password"><p class="err" id="acPwErr" role="alert"></p>
       <div class="row"><button type="button" id="acPw">Change password</button><button type="button" id="acBye">Sign out</button><button type="button" id="acGone" class="bad">Delete my account</button></div></details></div>
 </div></dialog>
-<dialog id="people" aria-labelledby="ppH"><div class="in"><h2 id="ppH">Family accounts</h2><p class="soft">People who made an account for alerts. You can’t see their passwords.</p><div id="ppList"></div><div class="row"><button id="ppX" class="main">Close</button></div></div></dialog>
+<dialog id="people" aria-labelledby="ppH"><div class="in"><h2 id="ppH">Family accounts</h2><p class="soft">Once you confirm who someone is, they can see the private people on their own side of the family. You can’t see anyone’s password.</p><div id="ppList"></div><div class="row"><button id="ppX" class="main">Close</button></div></div></dialog>
 <dialog id="lock" aria-labelledby="lH"><form class="in" novalidate>
   <h2 id="lH">Family only</h2><p id="lSay"></p>
   <div id="lBox"><label for="lPass">Family password</label><input type="password" id="lPass" maxlength="100" autocomplete="current-password" autocapitalize="none"><label class="check"><input type="checkbox" id="lSee"> Show what I type</label></div>
@@ -385,7 +388,7 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
   <h2 id="iH">Import from Ancestry</h2>
   <div id="iStart"><p>On Ancestry’s website, open your tree’s settings, choose <strong>Export tree</strong>, then download the file. Files from MyHeritage and other family tree sites work too.</p><p class="soft">Nothing is saved until you’ve looked it over. What’s already on your tree is never replaced.</p>
     <input type="file" id="iFile" accept=".ged,.zip,.gedcom,application/zip" hidden><div class="row"><button id="iPick" class="main">Choose the file</button></div></div>
-  <div id="iLook" hidden><p id="iSum"></p><label class="check"><input type="checkbox" id="iHeb"> Work out yahrzeits from dates of death</label><p class="soft" id="iHebSay">Assumes before sunset. Untick anyone it shouldn’t be done for.</p><div id="iList"></div></div>
+  <div id="iLook" hidden><p id="iSum"></p><label class="check"><input type="checkbox" id="iHeb"> Work out yahrzeits from dates of death</label><p class="soft" id="iHebSay">Assumes before sunset. Untick anyone it shouldn’t be done for.</p><label for="iSeen">Who can see the new people</label><select id="iSeen"><option value="auto">Families who married in: only their side</option><option value="">Everyone in the family</option><option value="me">Only me</option></select><div id="iList"></div></div>
   <p class="err" id="iErr" role="alert"></p><div class="row stick"><button id="iGo" class="main" hidden>Import</button><button id="iX">Cancel</button></div></div></dialog>
 <dialog id="choose" aria-labelledby="chT"><div class="in"><h2 id="chT"></h2><input type="search" id="chQ" placeholder="Type a name" aria-label="Type a name" style="width:100%"><div id="chList"></div><div class="row"><button id="chNone"></button><button id="chX">Cancel</button></div></div></dialog>
 
@@ -396,8 +399,9 @@ article { border-radius:18px; border-color:transparent; box-shadow:0 2px 14px rg
 <div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
-<script src="./dates.js?v=8"></script>
-<script src="./tree.js?v=8"></script>
+<script src="./dates.js?v=9"></script>
+<script src="./kin.js?v=9"></script>
+<script src="./tree.js?v=9"></script>
 <script>
 'use strict';
 const API = 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book';
@@ -416,6 +420,7 @@ const store = {
 const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'); };
 const WHY = {
+  need_ok: 'The person who runs this book needs to confirm who you are first.', private_link: 'This would join two sides of the family, and some people there are private. Please ask the person who runs this book to connect them.',
   sign_in: 'Please sign in again.', wrong_sign_in: 'That name and password don\'t match. Check both and try again.', name_taken: 'Someone already has an account with that name. Please add a last name or a middle letter.', new_link: 'The family link has changed. Please ask for the new one, open it, then sign in.', full_accounts: 'This book has as many accounts as it can hold.',
   tree_locked: 'Please unlock the family tree first.', wrong_password: 'That isn\'t the password. Please try again.', no_password: 'There\'s no password. Please ask the person who runs this book for the family link.', too_many_tries: 'Too many tries. Please wait 10 minutes.', short_password: 'Please use at least 6 letters or numbers.',
   bad_date: 'That date doesn\'t exist. Please check the month and day.', gone_person: 'That person isn\'t on the tree anymore.', not_yours_person: 'Only the person who added this can change it. You can suggest a correction instead.', tree_closed: 'The family tree is closed to changes.', full_tree: 'The family tree is full.',
@@ -890,11 +895,11 @@ window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();
 </script>
-<script src="./treeui.js?v=8"></script>
-<script src="./partui.js?v=8"></script>
-<script src="./gedcom.js?v=8"></script>
-<script src="./familyui.js?v=8"></script>
-<script src="./ownerui.js?v=8"></script>
-<script src="./accountui.js?v=8"></script>
+<script src="./treeui.js?v=9"></script>
+<script src="./partui.js?v=9"></script>
+<script src="./gedcom.js?v=9"></script>
+<script src="./familyui.js?v=9"></script>
+<script src="./ownerui.js?v=9"></script>
+<script src="./accountui.js?v=9"></script>
 </body>
 </html>

@@ -357,6 +357,7 @@ const FamilyTree = (() => {
       s += photo ? `<circle cx="75" cy="${CY}" r="${R - 4}" fill="#fff"/><clipPath id="${c}${n}"><circle cx="75" cy="${CY}" r="${R - 6}"/></clipPath><image href="${esc(photo)}" x="${75 - R + 6}" y="${CY - R + 6}" width="${R * 2 - 12}" height="${R * 2 - 12}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c}${n})"/>`
         : `<circle cx="75" cy="${CY}" r="${R - 5}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/><text x="75" y="${CY + 10}" font-size="28" font-weight="700" fill="#fff">${esc(p.name.split(/\s+/).filter(Boolean).map((x) => [...x][0]).filter((_, i, a) => !i || i === a.length - 1).join('').toUpperCase())}</text>`;
       if (mem) s += `<g class="mem" transform="translate(107 14)"><circle r="15" fill="#fff"/><path d="M-9-7h18v12H1l-5 5V5h-5z" fill="${color}"/></g>`;
+      if (o.live && p.seen) s += `<g class="lock" transform="translate(107 72)"><circle r="14" fill="#fff"/><path d="M-6-1h12v8h-12zM-3.500-1v-3.500a3.500 3.500 0 0 1 7 0V-1" fill="none" stroke="#566a6d" stroke-width="2.200" stroke-linejoin="round"/></g>`;   // not everyone sees them
       if (p.passed) s += `<g class="candle" transform="translate(43 72)"><circle r="14" fill="#fff"/><path d="M-3.5 0h7v9h-7z" fill="#e9dcc0"/><path d="M0-10c3.5 3.6 4 5.200 3 7.100a3.400 3.400 0 0 1-6 0c-1-1.900-.5-3.500 3-7.100z" fill="#e58a1f"/></g>`;   // a candle for those who have passed away
       s += `<g paint-order="stroke" stroke="${o.live ? '#f1f6f5' : '#fff'}" stroke-width="5" stroke-linejoin="round">`;
       rows.forEach((t, i) => { s += `<text x="75" y="${108 + i * 18}" font-size="16" font-weight="700" fill="#21363a">${esc(t)}</text>`; });
@@ -367,6 +368,7 @@ const FamilyTree = (() => {
     });
     if (o.plus) for (const id of ids) {   // "+ Parents" above everyone whose parents aren't on the tree
       const kind = o.plus(id), at = L.pos.get(id); if (!kind) continue;
+      if (kind === 'kept') { s += `<g class="kept" transform="translate(${n1(at.x + W / 2)} ${n1(at.y - 34)})"><path d="M0 17V36" stroke="#7d9694" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/><rect x="-72" y="-17" width="144" height="34" rx="17" fill="#eef3f2"/><text y="5" font-size="14" fill="#566a6d">More, kept private</text></g>`; continue; }
       s += `<g class="plus ${kind}" data-plus="${esc(id)}" transform="translate(${n1(at.x + W / 2)} ${n1(at.y - 34)})"><path d="M0 19V36" stroke="#7d9694" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/><rect x="-54" y="-19" width="108" height="38" rx="19" fill="#fff" stroke="#1d5257" stroke-width="2" stroke-dasharray="6 5"/><text y="6" font-size="16" font-weight="700" fill="#1d5257">+ Parents</text></g>`;
     }
     return s + '</g></svg>';

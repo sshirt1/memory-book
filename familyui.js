@@ -96,10 +96,10 @@ $('many').querySelector('form').onsubmit = async (ev) => {
     return { p: { id: x.id, name }, links: b.ids.map((id) => b.what === 'child' ? { id: uuid(), kind: 'parent', type: 'birth', a: id, b: x.id } : { id: uuid(), kind: 'partner', type: 'married', a: id, b: x.id }) };
   }));
   if (!await sameNames(jobs.map((j) => j.p.name))) return;
-  busy = true; $('mErr').textContent = ''; $('mSave').disabled = true; $('mSave').textContent = 'Saving…';
+  let side = 0; busy = true; $('mErr').textContent = ''; $('mSave').disabled = true; $('mSave').textContent = 'Saving…';
   try {
-    needToken(); for (let i = 0; i < jobs.length; i += 50) { const now = jobs.slice(i, i + 50); await call({ action: 'tree_add', people: now.map((j) => j.p), links: now.flatMap((j) => j.links) }); }
-    $('many').close(); await load(true); fitTree(); toast(jobs.length === 1 ? jobs[0].p.name + ' is on the tree.' : jobs.length + ' people are on the tree.');
+    needToken(); for (let i = 0; i < jobs.length; i += 50) { const now = jobs.slice(i, i + 50); side += (await call({ action: 'tree_add', people: now.map((j) => j.p), links: now.flatMap((j) => j.links) })).side || 0; }
+    $('many').close(); await load(true); fitTree(); toast(jobs.length === 1 ? jobs[0].p.name + ' is on the tree.' : jobs.length + ' people are on the tree.' + (side ? ' Only their side of the family can see ' + (side === jobs.length ? 'them.' : side + ' of them.') : ''));
   } catch (e) { $('mErr').textContent = e.message + ' Your names are still here. Tap Add to try again.'; }
   busy = false; countMany();
 };
@@ -108,6 +108,7 @@ $('many').querySelector('form').onsubmit = async (ev) => {
 let slots = [];   // { kind, id, who, was, get, node }
 function openDays() {
   const order = [...new Set([...tourStops(), ...data.people.map((p) => p.id)])]; slots = [];
+  const mine = calSet(); if (mine) order.splice(0, order.length, ...order.filter((id) => mine.has(id)));   // the same people the calendar shows
   const slot = (kind, id, who, label, was, f) => { const node = el('div', 'slot'), t = el('div'); t.innerHTML = ICON[kind]; t.put(el('span', '', ' ' + label)); node.put(t, f.node); slots.push({ kind, id, who, was, get: f.get, node }); return node; };
   const seenLinks = new Set();
   $('dList').refill(...order.map((id) => {
@@ -144,17 +145,20 @@ $('days').querySelector('form').onsubmit = async (ev) => {
 };
 
 // ---- the calendar
-let calOf = '', kinds = new Set(['memory']);   // whose branch, and which kinds are hidden
+let calOf = 'mine', kinds = new Set(['memory']);   // whose branch, and which kinds are hidden
 const NAMES = { birthday: 'Birthdays', anniversary: 'Anniversaries', yahrzeit: 'Yahrzeits', memory: 'In memory' };
+const calMine = () => calOf === 'mine' && !!meId(), calSet = () => calMine() ? mySet() : calOf && calOf !== 'mine' ? D.branch(data.links, calOf) : null;
 function drawCal() {
-  if (calOf && !T.by.has(calOf)) calOf = '';
-  const all = D.dates(data.people, data.links, calOf && D.branch(data.links, calOf)), t = today(), list = D.between(all.filter((e) => !kinds.has(e.kind)), t, t + 364);
-  const living = data.people.filter((p) => !p.passed && p.name !== 'Private'), have = living.filter((p) => p.bday).length;
+  if (calOf && calOf !== 'mine' && !T.by.has(calOf)) calOf = 'mine';
+  const mine = calMine(), just = calSet();
+  const all = D.dates(data.people, data.links, just), t = today(), list = D.between(all.filter((e) => !kinds.has(e.kind)), t, t + 364);
+  const living = data.people.filter((p) => !p.passed && p.name !== 'Private' && (!just || just.has(p.id))), have = living.filter((p) => p.bday).length;
   $('cSub').textContent = living.length ? have + ' of ' + living.length + ' birthdays filled in' : ''; $('cBar').firstChild.style.width = (living.length ? have / living.length * 100 : 0) + '%'; $('cBar').hidden = !living.length;
   $('cAdd').hidden = !canTree(); $('cGet').hidden = !data.book.cal || !D.dates(data.people, data.links).length;
-  const whose = el('button', 'pill', calOf ? per(calOf).name + '’s family' : 'Everyone'); whose.type = 'button';
+  const my = el('button', 'pill who' + (mine ? ' on' : ''), 'My family'); my.type = 'button'; my.onclick = async () => { if (!meId() && !await chooseMe()) return; calOf = 'mine'; drawCal(); };
+  const whose = el('button', 'pill who' + (mine ? '' : ' on'), mine ? 'Someone else’s' : calOf && calOf !== 'mine' ? per(calOf).name + '’s family' : 'Everyone'); whose.type = 'button';
   whose.onclick = async () => { const id = await choose('Whose family?', data.people.filter((p) => T.kids.get(p.id).length || T.mates.get(p.id).length).map((p) => p.id), 'Everyone'); if (id === undefined) return; calOf = id; drawCal(); };
-  $('cPick').refill(whose, ...Object.keys(NAMES).filter((n) => all.some((e) => e.kind === n)).map((n) => { const b = el('button', 'pill ' + n); b.type = 'button'; b.innerHTML = ICON[n]; b.put(' ' + NAMES[n]); b.setAttribute('aria-pressed', !kinds.has(n)); b.onclick = () => { kinds.has(n) ? kinds.delete(n) : kinds.add(n); drawCal(); }; return b; }));
+  $('cPick').refill(my, whose, ...Object.keys(NAMES).filter((n) => all.some((e) => e.kind === n)).map((n) => { const b = el('button', 'pill ' + n); b.type = 'button'; b.innerHTML = ICON[n]; b.put(' ' + NAMES[n]); b.setAttribute('aria-pressed', !kinds.has(n)); b.onclick = () => { kinds.has(n) ? kinds.delete(n) : kinds.add(n); drawCal(); }; return b; }));
   let month = ''; const out = [];
   for (const e of list) {
     const m = say(e.n, { month: 'long', year: 'numeric' }); if (m !== month) { month = m; out.push(el('h3', 'month', m)); }
@@ -162,16 +166,16 @@ function drawCal() {
     tile.put(el('b', '', say(e.n, { day: 'numeric' })), el('small', '', say(e.n, { weekday: 'short' }))); txt.put(el('strong', '', e.title), el('small', '', [far === 0 ? 'Today' : far === 1 ? 'Tomorrow' : far < 31 ? 'In ' + far + ' days' : '', e.note].filter(Boolean).join('. ')));
     const ic = el('span', 'mark'); ic.innerHTML = ICON[e.kind]; if (far === 0) b.classList.add('now'); b.put(tile, txt, ic); b.onclick = () => { $('cal').close(); openTree(); showPerson(e.ids[0]); }; out.push(b);
   }
-  if (!list.length) out.push(el('p', 'empty', all.length ? 'Nothing to show with these choices.' : calOf ? 'No dates in this family yet.' : canTree() ? 'No dates yet. Add the first birthday, anniversary or yahrzeit.' : 'No dates yet.'));
+  if (!list.length) out.push(el('p', 'empty', all.length ? 'Nothing to show with these choices.' : just ? 'No dates in this family yet.' : canTree() ? 'No dates yet. Add the first birthday, anniversary or yahrzeit.' : 'No dates yet.'));
   $('cList').refill(...out);
 }
 $('tCal').onclick = () => { closePerson(); stopTour(); drawCal(); $('cal').showModal(); $('cal').scrollTop = 0; };
 $('cX').onclick = () => $('cal').close(); $('cAdd').onclick = openDays; $('gX').onclick = () => $('get').close();
 $('cGet').onclick = () => {
-  const mem = !kinds.has('memory'), u = API + '?cal=' + data.book.cal + (calOf ? '&of=' + calOf : '') + (mem ? '&mem=1' : ''), web = u.replace('https:', 'webcal:'), name = calOf ? per(calOf).name + '’s family' : data.book.title;
-  $('gWho').textContent = (calOf ? 'Dates for ' + name + '.' : 'Dates for everyone on the tree.') + ' To change that, close this and tap ' + (calOf ? '“' + name + '”.' : '“Everyone”.');
+  const mine = calMine(), who = mine || calOf === 'mine' ? '' : calOf, v = myView(), mem = !kinds.has('memory'), u = API + '?cal=' + (data.me ? data.me.cal : data.book.cal) + (mine ? data.me && data.me.person ? '&mine=1' : '&me=' + meId() + '&far=' + v.far + (v.add.length ? '&add=' + v.add.join() : '') + (v.hide.length ? '&hide=' + v.hide.join() : '') : who ? '&of=' + who : '') + (mem ? '&mem=1' : ''), web = u.replace('https:', 'webcal:'), name = mine ? 'My family' : who ? per(who).name + '’s family' : data.book.title;
+  $('gWho').textContent = (mine ? 'Dates for your family.' : who ? 'Dates for ' + name + '.' : 'Dates for everyone on the tree.') + ' To change whose dates, close this and pick at the top.';
   $('gApple').href = web; $('gGoogle').href = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(web); $('gOut').href = 'https://outlook.live.com/calendar/0/addfromweb?url=' + encodeURIComponent(u) + '&name=' + encodeURIComponent('Family dates');
-  $('gFile').onclick = () => { give(new Blob([D.ics('Family dates: ' + name, D.dates(data.people, data.links, calOf && D.branch(data.links, calOf)).filter((e) => mem || e.kind !== 'memory'), today())], { type: 'text/calendar' }), 'family-dates.ics'); toast('The file is in your downloads. Open it to add the dates.'); };
+  $('gFile').onclick = () => { give(new Blob([D.ics('Family dates: ' + name, D.dates(data.people, data.links, calSet()).filter((e) => mem || e.kind !== 'memory'), today())], { type: 'text/calendar' }), 'family-dates.ics'); toast('The file is in your downloads. Open it to add the dates.'); };
   $('gCopy').onclick = async () => { try { await navigator.clipboard.writeText(u); toast('Copied.'); } catch { await ask('The calendar’s address', u, 'Done'); } };
   $('get').showModal();
 };

@@ -4,6 +4,15 @@ const F = FamilyTree;
 let T = null, L = null, addTo = null, picked = null, pPhoto = null, wantFit = true;
 const per = (id) => T.by.get(id);
 const meId = () => { const id = store.get(k + '.me'); return T && T.by.has(id) ? id : null; };
+// Who you are and how much you want to see, on this phone and in your account when you're signed in
+const setMe = async (id) => {
+  store.set(k + '.me', id || null); setView({ far: myView().far, add: [], hide: [] }); if (window.meChanged) meChanged(); window.onTree();
+  if (!data.me) return; try { const { ok } = await call({ action: 'account_me', person: id || null }); Object.assign(data.me, { person: id || null, ok }); if (id && !ok) toast('Saved. The person who runs this book will confirm it’s you.'); await load(true); } catch (e) { toast(e.message); }
+};
+const myView = () => { let v = data.me && data.me.view; if (!v) try { v = JSON.parse(store.get(k + '.view')); } catch { /* the usual */ } return { far: v && v.far || 2, add: v && v.add || [], hide: v && v.hide || [] }; };
+function setView(v) { store.set(k + '.view', JSON.stringify(v)); if (data.me) { data.me.view = v; call({ action: 'account_view', view: v }).catch((e) => toast(e.message)); } }
+const mySet = () => FamilyKin.near(FamilyKin.graph(data.people, data.links), meId(), myView());
+const chooseMe = async () => { const id = await choose('Which one is you?', data.people.map((p) => p.id), 'None of these'); if (id !== undefined) await setMe(id); return id; };
 const canTree = () => data.admin || data.fam && (data.book.open && data.book.treeOpen);
 const byName = (a, b) => a.name.localeCompare(b.name);
 let labelsNow = new Map();
@@ -16,10 +25,17 @@ function hint(id) {
 
 window.onTree = () => {   // after every load
   T = F.index(data.people, data.links); labelsNow = meId() ? F.labels(T, meId()) : new Map();
+  if (data.me && data.me.person && data.me.person !== store.get(k + '.me')) { store.set(k + '.me', data.me.person); labelsNow = F.labels(T, meId()); }
   const n = data.people.length;
   $('treeBtn').hidden = !n && !canTree();
-  $('fixes').hidden = !(data.fixes && data.fixes.length);
-  if (data.fixes) $('fixList').refill(...data.fixes.map((f) => {
+  const asks = (data.accounts || []).filter((x) => x.person && !x.ok && T.by.has(x.person));
+  $('fixes').hidden = !(data.fixes && data.fixes.length) && !asks.length;
+  const claim = (x) => {
+    const li = el('div', 'fix'), r = el('div', 'row'), yes = el('button', 'main', 'Yes, that’s them'), no = el('button', '', 'No'); li.put(el('strong', '', x.name + ' says they’re ' + per(x.person).name), el('p', '', hint(x.person)[0].toUpperCase() + hint(x.person).slice(1) + '. If you say yes, they can see the private people on their side of the family.'));
+    const say = async (b, person) => { b.disabled = true; try { await call({ action: 'account_is', id: x.id, person }); toast(person ? 'Confirmed.' : 'They can pick someone else.'); } catch (e) { toast(e.message); } load(true); };
+    yes.onclick = () => say(yes, x.person); no.onclick = () => say(no, null); r.put(yes, no); li.put(r); return li;
+  };
+  if (data.fixes) $('fixList').refill(...asks.map(claim), ...data.fixes.map((f) => {
     const li = el('div', 'fix'), p = per(f.person), r = el('div', 'row'), go = el('button', '', 'Open ' + (p ? p.name : 'person')), ok = el('button', '', 'Done');
     li.put(el('strong', '', (p ? p.name : '') + (f.who ? ' (from ' + f.who + ')' : '')), el('p', '', f.body));
     go.onclick = () => { openTree(); showPerson(f.person); };
@@ -40,7 +56,7 @@ function drawTree() {
   shownTree(); L = F.layout(S); first = !data.people.length ? null : S.by.has(data.people[0].id) ? data.people[0].id : part.who || S.by.keys().next().value;
   const me = meId(), can = canTree(), box = $('stage'), before = seen;
   const line = new Set(first ? [first, ...T.mates.get(first).map((m) => m.id)].flatMap((x) => [...T.anc(x).keys()]) : []);   // the first couple and everyone above them
-  box.innerHTML = L.pos.size ? F.svg(S, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true, plus: (id) => !can || T.par.get(id).length ? '' : line.has(id) ? 'always' : 'later' }) : '';
+  box.innerHTML = L.pos.size ? F.svg(S, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true, plus: (id) => T.par.get(id).length ? '' : per(id).more === 'up' ? 'kept' : !can ? '' : line.has(id) ? 'always' : 'later' }) : '';
   seen = new Map(L.pos);
   const calm = still();
   for (const g of box.querySelectorAll('[data-plus]')) { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', 'Add parents of ' + per(g.dataset.plus).name); }
@@ -57,7 +73,7 @@ function drawTree() {
   $('tMe').textContent = me ? 'You: ' + per(me).name.split(' ')[0] : 'Which one is me?';
   $('tHint').textContent = !data.people.length ? 'Nobody is on the tree yet.' : 'Tap anyone' + (me ? ' to see how they\'re related to you.' : ' to meet their family.');
   $('tHint').hidden = data.people.length > 0 && !!(chosen || tour);
-  $('looseBox').hidden = !L.loose.length || !!part;
+  $('looseBox').hidden = !L.loose.length || !!part && !part.own;
   $('loose').refill(...L.loose.map((id) => chip(id, per(id).note)));
   if (wantFit && L.pos.size) { wantFit = false; fitTree(false); }
   if (chosen && !T.by.has(chosen)) chosen = null;
@@ -159,7 +175,7 @@ function closePerson() { chosen = null; if (T && L) light(null); if ($('person')
 
 function openTree() {
   if (!$('tree').hidden) return;
-  document.querySelector('main').hidden = true; $('tree').hidden = false; wantFit = true; seen = new Map(); chosen = null; history.pushState({ tree: 1 }, '', location.href); drawTree();
+  document.querySelector('main').hidden = true; $('tree').hidden = false; wantFit = true; seen = new Map(); chosen = null; if (!part) part = ownPart(); history.pushState({ tree: 1 }, '', location.href); drawTree();
 }
 function closeTree() { stopTour(); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); $('tree').hidden = true; document.querySelector('main').hidden = false; scrollTo(0, 0); }
 $('treeBtn').onclick = openTree; $('tBack').onclick = () => history.back();
@@ -204,9 +220,8 @@ function choose(title, ids, none) {
 }
 $('tFind').onclick = async () => { const id = await choose('Find someone', data.people.map((p) => p.id)); if (id) showPerson(id); };
 $('tMe').onclick = async () => {
-  const id = await choose('Which one is you?', data.people.map((p) => p.id), 'None of these');
-  if (id === undefined) return;
-  store.set(k + '.me', id || null); window.onTree(); if (id) { centerOn(id); toast('Now tap anyone. Everyone shows how they\'re related to you.'); }
+  const id = await chooseMe(); if (id === undefined) return;
+  if (id) { centerOn(id); toast('Now tap anyone. Everyone shows how they\'re related to you.'); }
 };
 
 // ---- one person
@@ -224,10 +239,13 @@ function showPerson(id) {
   if (way.length > 2) { const w = el('p', 'way'); way.forEach((x, i) => { if (i) w.put(el('span', '', ' → ')); const b = el('button', '', x === meId() ? 'You' : per(x).name); b.type = 'button'; b.onclick = () => showPerson(x); w.put(b); }); box.put(w); }
   const say = datesOf(id); if (say.length) { const d = el('div', 'facts'); say.forEach(([icon, t]) => { const r = el('p'); r.innerHTML = ICON[icon]; r.put(' ' + t); d.put(r); }); box.put(d); }
   if (p.note) box.put(el('p', '', p.note));
+  if (p.seen) box.put(el('p', 'soft', p.seen === 'me' ? 'Only you can see them.' : 'Only their side of the family can see them.'));
+  if (p.more) box.put(el('p', 'soft', 'They have more family here that is kept private to that side.'));
   const T1 = { adopted: 'adopted', step: 'step', former: 'former' };
-  const part = (name, list) => { if (!list.length) return; box.put(el('h3', '', name)); const r = el('div', 'chips'); r.put(...list.map((x) => chip(x.id, [T1[x.type], known(x.id)].filter(Boolean).join(', ')))); box.put(r); };
-  part('Parents', T.par.get(id)); part('Married or partners', T.mates.get(id)); part('Brothers and sisters', F.siblings(T, id).map((x) => ({ id: x }))); part('Children', T.kids.get(id));
-  if (!L.pos.has(id) && F.layout(T).pos.has(id)) { const u = el('div', 'facts'), b = el('button', 'main', 'Show the whole tree'); u.put(el('p', '', 'They’re not in the part you’re looking at.')); b.type = 'button'; b.onclick = () => { wholeTree(); showPerson(id); }; u.put(b); box.put(u); }
+  const group = (name, list) => { if (!list.length) return; box.put(el('h3', '', name)); const r = el('div', 'chips'); r.put(...list.map((x) => chip(x.id, [T1[x.type], known(x.id)].filter(Boolean).join(', ')))); box.put(r); };
+  group('Parents', T.par.get(id)); group('Married or partners', T.mates.get(id)); group('Brothers and sisters', F.siblings(T, id).map((x) => ({ id: x }))); group('Children', T.kids.get(id));
+  if (!L.pos.has(id) && F.layout(T).pos.has(id)) { const u = el('div', 'facts'), b = el('button', 'main', 'Show the whole tree'); u.put(el('p', '', part && part.own ? 'They’re outside your family view.' : 'They’re not in the part you’re looking at.')); b.type = 'button'; b.onclick = () => { wholeTree(); showPerson(id); };
+    const r = el('div', 'row'); if (part && part.own) { const a = el('button', '', 'Add them to my family'); a.type = 'button'; a.onclick = () => addToMine(id); r.put(a); } r.put(b); u.put(r); box.put(u); }
   const mem = memories(id);
   if (mem.length) { box.put(el('h3', '', 'Memories they wrote')); for (const e of mem) box.put(el('p', 'mem', e.body || (e.audio ? 'A voice recording' : 'Photos'))); }
   const row = (...bs) => { const r = el('div', 'row'); r.put(...bs.filter(Boolean)); if (r.children.length) box.put(r); };
@@ -241,7 +259,8 @@ function showPerson(id) {
   box.put(el('h3', '', 'More'));
   const sibs = [id, ...F.siblings(T, id)], kids = F.own(T.kids.get(id)).map((c) => c.id);
   if (can) row(sibs.length > 1 && btn('Put brothers and sisters in age order', () => openOrder(sibs, per(id).name + '’s brothers and sisters')), kids.length > 1 && btn('Put children in age order', () => openOrder(kids, per(id).name + '’s children')));
-  row(can && btn('Edit photo, birthday and more', () => openEditPerson(id), 'main'), meId() !== id && btn('This is me', () => { store.set(k + '.me', id); $('person').close(); window.onTree(); toast('Now everyone shows how they\'re related to you.'); }),
+  row(can && btn('Edit photo, birthday and more', () => openEditPerson(id), 'main'), meId() !== id && btn('This is me', () => { $('person').close(); toast('Now everyone shows how they\'re related to you.'); setMe(id); }),
+    can && p.may && (data.me || data.admin) && btn('Who can see them', () => openSeenBy(id)),
     data.book.open && !can && data.fam && btn('Suggest a correction', () => openFix(id)),
     can && data.links.some((l) => (l.a === id || l.b === id) && (l.mine || data.admin)) && btn('Fix a connection', () => openWires(id)),
     data.admin && data.people.length > 1 && btn('Same person as…', () => merge(id)),
@@ -350,7 +369,7 @@ function openAdd(rel, id) {
     const ps = F.own(T.par.get(id));
     if (ps.length) { how.shared = ps.map((p) => [p.id, tick('Also a child of ' + per(p.id).name, true)]); } else { how.parent = el('input'); how.parent.type = 'text'; how.parent.maxLength = 60; field('A parent they share (leave empty if you’re not sure)', how.parent); }
   }
-  $('person').close(); $('nDlg').showModal(); $('nDlg').scrollTop = 0; $('nName').focus();
+  drawWho(id, rel); $('person').close(); $('nDlg').showModal(); $('nDlg').scrollTop = 0; $('nName').focus();
 }
 $('tAdd').onclick = async () => {
   if (!data.people.length) return openAdd('loose', null);
@@ -358,7 +377,7 @@ $('tAdd').onclick = async () => {
   if (id === '') openAdd('loose', null); else if (id) showPerson(id);
 };
 function openEditPerson(id) {
-  const p = per(id); addTo = { rel: 'edit', id, edit: p }; resetForm(p); how = {}; $('nH').textContent = 'Edit ' + p.name; for (const l of data.links) if (l.kind === 'partner' && l.type !== 'former' && (l.a === id || l.b === id)) annField(l.id, 'Anniversary with ' + per(l.a === id ? l.b : l.a).name, l.day); $('nNoteBox').hidden = !p.note && !(L && L.loose.includes(id)); addTo.start = JSON.stringify(factsNow()); $('person').close(); $('nDlg').showModal(); $('nDlg').scrollTop = 0;
+  const p = per(id); addTo = { rel: 'edit', id, edit: p }; resetForm(p); $('nWho').hidden = true; how = {}; $('nH').textContent = 'Edit ' + p.name; for (const l of data.links) if (l.kind === 'partner' && l.type !== 'former' && (l.a === id || l.b === id)) annField(l.id, 'Anniversary with ' + per(l.a === id ? l.b : l.a).name, l.day); $('nNoteBox').hidden = !p.note && !(L && L.loose.includes(id)); addTo.start = JSON.stringify(factsNow()); $('person').close(); $('nDlg').showModal(); $('nDlg').scrollTop = 0;
 }
 // Is this name already on the tree? Then offer to connect that person rather than add a second one.
 $('nName').oninput = () => {
@@ -370,7 +389,7 @@ $('nName').oninput = () => {
   $('nSame').hidden = !hit.length;
   $('nSameList').refill(...hit.slice(0, 4).map((p) => { const b = el('button', 'chip', p.name); b.type = 'button'; b.put(el('small', '', hint(p.id))); b.onclick = () => pick(p.id); return b; }));
 };
-function pick(id) { picked = id; $('nPicked').hidden = !id; $('nNew').hidden = !!id; $('nMore').hidden = !!id; $('nAlso').hidden = !!id || !['child', 'sibling'].includes(addTo.rel); if (id) $('nPickedName').textContent = 'Connecting ' + per(id).name + ' (' + hint(id) + ')'; }
+function pick(id) { picked = id; $('nPicked').hidden = !id; $('nNew').hidden = $('nWho').hidden = !!id; $('nMore').hidden = !!id; $('nAlso').hidden = !!id || !['child', 'sibling'].includes(addTo.rel); if (id) $('nPickedName').textContent = 'Connecting ' + per(id).name + ' (' + hint(id) + ')'; }
 $('nUnpick').onclick = () => pick(null);
 $('nFrom').onclick = async () => { const id = await choose('Who is it?', data.people.map((p) => p.id).filter((x) => x !== addTo.id)); if (id) pick(id); };
 $('nX').onclick = async () => { if (busy) return; if (!picked && !addTo.edit && $('nName').value.trim() && !await ask('Leave without saving?', $('nName').value.trim() + ' won’t be added.', 'Leave') || addTo.edit && JSON.stringify(factsNow()) !== addTo.start && !await ask('Leave without saving?', 'Your changes to ' + addTo.edit.name + ' won’t be kept.', 'Leave')) return; $('nDlg').close(); };
@@ -400,19 +419,44 @@ $('nDlg').querySelector('form').onsubmit = async (ev) => {
   const also = !picked && (rel === 'child' || rel === 'sibling') ? more() : [];   // the others get the same parents
   const theirs = links.filter((l) => l.kind === 'parent' && l.b === P); for (const x of also) { people.push(x); theirs.forEach((l) => wire('parent', l.type, l.a, x.id)); }
   if (also.length && !await sameNames([{ name: f.name }, ...also].map((x) => x.name))) return;
-  busy = true; err(''); $('nSave').disabled = true; $('nSave').textContent = 'Saving…'; let saved = false;
+  busy = true; err(''); $('nSave').disabled = true; $('nSave').textContent = 'Saving…'; let saved = false, side = 0;
   try {
     needToken();
-    if (edit) { await call({ action: 'person_save', id, person: f }); const days = annIn.filter(([, x, was]) => x.get() !== was).map(([l, x]) => ({ id: l, day: x.get() })); if (days.length) await call({ action: 'dates_save', links: days }); } else await call({ action: 'tree_add', people, links });
+    if (edit) { await call({ action: 'person_save', id, person: f }); const days = annIn.filter(([, x, was]) => x.get() !== was).map(([l, x]) => ({ id: l, day: x.get() })); if (days.length) await call({ action: 'dates_save', links: days }); } else ({ side } = await call({ action: 'tree_add', people, links, ...((data.me || data.admin) && { seen: whoNow() }) }));
     saved = true;
     const who = edit ? id : P;
     if (!picked && pPhoto) { if (pPhoto.blob) await call({ action: 'person_photo', id: who }, pPhoto.blob); else if (edit && edit.photo) await call({ action: 'person_photo_delete', id }); }
-    $('nDlg').close(); await load(true); toast(edit ? 'Saved.' : (picked ? 'Connected.' : also.length ? also.length + 1 + ' people are on the tree.' : f.name + ' is on the tree.'));
+    $('nDlg').close(); await load(true); toast(edit ? 'Saved.' : (picked ? 'Connected.' : also.length ? also.length + 1 + ' people are on the tree.' : f.name + ' is on the tree.') + (side && whoNow() !== 'me' ? ' Only their side of the family can see them.' : ''));
     if (!edit) showPerson(id && rel !== 'loose' ? id : who);
   } catch (e) {
     err(saved ? 'They were saved, but the photo didn’t go through. ' + e.message + ' Tap Save to try again.' : e.message);
   }
   busy = false; $('nSave').disabled = false; $('nSave').textContent = 'Save';
+};
+
+// ---- who can see someone
+const MAIN = () => FamilyKin.main(FamilyKin.graph(data.people, data.links), data.people[0].id);
+const WHO = { auto: ['Only their side of the family', 'Their relatives, and those people’s husbands and wives'], '': ['Everyone in the family', 'Anyone with the family link or password'], me: ['Only me', 'And the person who runs this book'] };
+function radios(box, name, opts, value) { $(box).refill(...opts.map((v) => { const l = el('label', 'check'), c = el('input'), d = el('span', '', WHO[v][0]); c.type = 'radio'; c.name = name; c.value = v; c.checked = v === value; d.put(el('small', '', WHO[v][1])); l.put(c, d); return l; })); }
+const whoNow = () => (document.querySelector('input[name=nSeen]:checked') || { value: 'auto' }).value;
+function drawWho(id, rel) {   // families that married in stay with their side unless someone picks something else
+  const x = id && per(id), G = FamilyKin.graph(data.people, data.links), core = data.people.length ? FamilyKin.kin(G, data.people[0].id) : new Set(), a = data.people.length ? new Set([data.people[0].id, ...G.mates.get(data.people[0].id)].flatMap((y) => [...reachBlood(G, y)])) : core;
+  const out = !!id && (rel === 'parent' || rel === 'sibling' ? !a.has(id) : !core.has(id)); $('nWho').hidden = false; $('nWhoBox').hidden = $('nWhoSay').hidden = !(data.me || data.admin); $('nWhoOut').hidden = !!(data.me || data.admin) || !out; if (!(data.me || data.admin) && !out) $('nWho').hidden = true;
+  radios('nWhoBox', 'nSeen', out ? ['auto', '', 'me'] : ['', 'me'], x && x.seen === 'me' ? 'me' : out ? 'auto' : '');
+}
+const reachBlood = (G, id) => { const up = new Set([id]), q = [id]; while (q.length) for (const y of G.up.get(q.pop())) if (!up.has(y)) { up.add(y); q.push(y); } const all = new Set(up), r = [...up]; while (r.length) for (const y of G.down.get(r.pop())) if (!all.has(y)) { all.add(y); r.push(y); } return all; };
+$('nSign').onclick = () => { $('nDlg').close(); openAccount(); };
+let seenFor = null;
+function openSeenBy(id) {
+  const p = per(id), G = FamilyKin.graph(data.people, data.links), main = MAIN(), side = main.has(id) ? [] : [...reachBlood(G, id)].flatMap((x) => [x, ...G.mates.get(x)]).filter((x, i, l) => l.indexOf(x) === i && !main.has(x) && per(x).may);
+  seenFor = { id, side: [...new Set([id, ...side])] }; $('vH').textContent = 'Who can see ' + p.name + '?'; $('vErr').textContent = '';
+  radios('vBox', 'vSeen', [...(p.seen === 'side' || !main.has(id) ? ['auto'] : []), ...(p.may > 1 ? ['', 'me'] : [])], p.seen === 'side' ? 'auto' : p.seen || (p.may > 1 ? '' : 'auto'));
+  $('vAllBox').hidden = seenFor.side.length < 2; $('vAll').checked = false; $('vAllN').textContent = ' Do the same for their whole side (' + seenFor.side.length + ' people)'; $('person').close(); $('seenBy').showModal();
+}
+$('vX').onclick = () => $('seenBy').close();
+$('seenBy').querySelector('form').onsubmit = async (ev) => {
+  ev.preventDefault(); if ($('vGo').disabled) return; const v = (document.querySelector('input[name=vSeen]:checked') || {}).value, all = $('vAll').checked && !$('vAllBox').hidden, ids = !all ? [seenFor.id] : seenFor.side.filter((x) => v === 'auto' || per(x).may > 1);
+  $('vGo').disabled = true; try { await call({ action: 'seen_save', ids, seen: v === 'auto' ? 'side' : v }); $('seenBy').close(); await load(true); toast(ids.length > 1 ? 'Saved for ' + ids.length + ' people.' : 'Saved.'); if (T.by.has(seenFor.id)) showPerson(seenFor.id); } catch (e) { $('vErr').textContent = e.message; } $('vGo').disabled = false;
 };
 
 // ---- exporting
@@ -428,7 +472,7 @@ const outTitle = () => part && part.who ? partTitle(part) : treeTitle(), outName
 async function treeSvg(X = S) { const ph = await photosInside(X); return F.svg(X, F.layout(X), { start: X.by.has(data.people[0].id) ? data.people[0].id : part && part.who, title: X === T ? treeTitle() : outTitle(), photo: (p) => ph.get(p.id), clip: 'x' }); }
 function give(blob, name) { const a = el('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 async function exporting(b, f) { const t = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…'; $('eErr').textContent = ''; try { await f(); } catch { $('eErr').textContent = 'That didn’t work. Please try again.'; } b.disabled = false; b.textContent = t; }
-$('tExport').onclick = () => { $('eErr').textContent = ''; const n = part ? 0 : F.layout(T).loose.length; $('eWhat').textContent = part ? (part.who ? partTitle(part) + ': ' : 'Only the part you’re looking at: ') + S.by.size + ' of ' + data.people.length + ' people.' : 'The whole tree: ' + data.people.length + ' people.'; $('eAll').hidden = !part; $('ePart').textContent = part ? 'Change part' : 'Choose just a part'; $('eLoose').hidden = !n; $('eLoose').textContent = n + (n === 1 ? ' person isn’t' : ' people aren’t') + ' connected yet, so they won’t be in the picture.'; $('export').showModal(); };
+$('tExport').onclick = () => { $('eErr').textContent = ''; const n = part ? 0 : F.layout(T).loose.length; $('eWhat').textContent = part ? (part.who ? partTitle(part) + ': ' : 'Only the part you’re looking at: ') + S.by.size + ' of ' + data.people.length + ' people.' + (S.by.size && [...S.by.values()].some((p) => p.seen) ? ' It includes people not everyone in the family can see.' : '') : 'The whole tree: ' + data.people.length + ' people.'; $('eAll').hidden = !part; $('ePart').textContent = part ? 'Change part' : 'Choose just a part'; $('eLoose').hidden = !n; $('eLoose').textContent = n + (n === 1 ? ' person isn’t' : ' people aren’t') + ' connected yet, so they won’t be in the picture.'; $('export').showModal(); };
 $('eX').onclick = () => $('export').close();
 $('ePng').onclick = () => exporting($('ePng'), async () => {
   const s = await treeSvg(), im = new Image(), u = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' }));

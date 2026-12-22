@@ -42,7 +42,7 @@ async function unzip(buf) {   // Ancestry hands out a .zip: take the first .ged 
   throw new Error('zip');
 }
 const decode = (b) => b[0] === 0xff && b[1] === 0xfe ? new TextDecoder('utf-16le').decode(b) : b[0] === 0xfe && b[1] === 0xff ? new TextDecoder('utf-16be').decode(b) : (() => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); } })();
-$('impBtn').onclick = () => { imp = null; $('iStart').hidden = false; $('iLook').hidden = $('iGo').hidden = true; $('iErr').textContent = ''; $('imp').showModal(); };
+$('impBtn').onclick = $('acImp').onclick = () => { imp = null; $('iStart').hidden = false; $('iLook').hidden = $('iGo').hidden = true; $('iErr').textContent = ''; $('imp').showModal(); };
 $('iPick').onclick = () => $('iFile').click();
 $('iFile').onchange = async () => {
   const f = $('iFile').files[0]; $('iFile').value = ''; if (!f) return; $('iErr').textContent = '';
@@ -54,7 +54,7 @@ $('iFile').onchange = async () => {
 function startImport(file) {
   const m = FamilyImport.match(file, data.people, data.links), names = new Set(data.people.map((p) => plain(p.name)));
   imp = { file, sure: new Set([...m].filter(([, x]) => x.sure).map(([id]) => id)), same: new Map([...m].map(([id, x]) => [id, x.id])), ids: new Map(file.people.map((p) => [p.id, uuid()])), off: new Set(FamilyImport.loose(file).filter((p) => names.has(plain(p.name)) && !m.has(p.id)).map((p) => p.id)), noHeb: new Set() };
-  $('iStart').hidden = true; $('iLook').hidden = $('iGo').hidden = false; $('iHeb').checked = false; $('iHeb').parentNode.hidden = !file.people.some((p) => p.dead !== null); drawImport(); $('imp').scrollTop = 0;
+  $('iStart').hidden = true; $('iLook').hidden = $('iGo').hidden = false; $('iHeb').checked = false; $('iSeen').value = 'auto'; $('iHeb').parentNode.hidden = !file.people.some((p) => p.dead !== null); drawImport(); $('imp').scrollTop = 0;
 }
 function planNow() {
   const same = new Map(imp.same); imp.off.forEach((id) => same.set(id, null));
@@ -89,8 +89,8 @@ $('imp').addEventListener('cancel', (e) => { if (e.target !== $('imp')) return; 
 $('iGo').onclick = async () => {
   if (busy || !imp) return; const p = planNow(); busy = true; $('iErr').textContent = ''; $('iGo').disabled = true; $('iGo').textContent = 'Importing…';
   try {
-    needToken(); await call({ action: 'tree_import', people: p.people, fill: p.fill, days: p.days, links: p.links.map((l) => ({ id: uuid(), ...l })) });
-    imp = null; $('imp').close(); await load(true); openTree(); toast('Imported. ' + (p.people.length ? p.people.length + ' new on the tree.' : 'Your tree is up to date.'));
+    needToken(); const r = await call({ action: 'tree_import', seen: $('iSeen').value, people: p.people, fill: p.fill, days: p.days, links: p.links.map((l) => ({ id: uuid(), ...l })) });
+    imp = null; $('imp').close(); await load(true); if (!data.admin) { $('acct').close(); } openTree(); if (r.side || r.added > 5) wholeTree(); toast('Imported. ' + (p.people.length ? p.people.length + ' new on the tree.' : 'Your tree is up to date.'));
   } catch (e) { $('iErr').textContent = e.message; }
   busy = false; if (imp) drawImport();
 };

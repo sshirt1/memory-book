@@ -129,6 +129,8 @@ grant all on public.memory_people, public.memory_links, public.memory_fixes to s
 -- birthdays and anniversaries as MM-DD (never a year), a yahrzeit as '<Hebrew month> <day>', see dates.js
 alter table public.memory_people add column if not exists bday text not null default '' check (bday ~ '^([0-9]{2}-[0-9]{2})?$');
 alter table public.memory_people add column if not exists yahrzeit text not null default '' check (char_length(yahrzeit) <= 20);
+-- age order among brothers and sisters: 1 is the oldest, 0 is not set
+alter table public.memory_people add column if not exists rank smallint not null default 0 check (rank between 0 and 200);
 alter table public.memory_links add column if not exists day text not null default '' check (day ~ '^([0-9]{2}-[0-9]{2})?$');
 -- opens only the calendar feed, so the book's own key isn't handed to calendar apps
 alter table public.memory_books add column if not exists cal_key text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');

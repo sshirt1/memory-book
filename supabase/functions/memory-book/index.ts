@@ -186,7 +186,7 @@ async function handle(req: Request) {
       return {
         book: { title: book.title, intro: book.intro, open: book.open, approve: book.approve, cover: book.cover_path && url(book.cover_path), treeOpen: book.tree_open, ...(fam && { cal: book.cal_key }), hasPass: !!book.family_pass, ...(admin && { alerts: book.alerts, fam: book.family_key }) },
         admin, fam,
-        people: people.map((p) => !fam ? { id: p.id, name: p.name, maiden: '', nick: '', sex: '', passed: false, born: '', died: '', bday: '', yahrzeit: '', note: '', photo: null, mine: false } : ({ id: p.id, name: p.name, maiden: p.maiden, nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, bday: p.bday, yahrzeit: p.yahrzeit, note: p.note, photo: p.photo_path && url(p.photo_path), mine: mine.includes(p.author_hash) })),
+        people: people.map((p) => !fam ? { id: p.id, name: p.name, rank: p.rank, maiden: '', nick: '', sex: '', passed: false, born: '', died: '', bday: '', yahrzeit: '', note: '', photo: null, mine: false } : ({ id: p.id, name: p.name, rank: p.rank, maiden: p.maiden, nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, bday: p.bday, yahrzeit: p.yahrzeit, note: p.note, photo: p.photo_path && url(p.photo_path), mine: mine.includes(p.author_hash) })),
         links: links.map((l) => ({ id: l.id, kind: l.kind, type: l.type, a: l.a, b: l.b, day: fam ? l.day : '', mine: fam && mine.includes(l.author_hash) })),
         ...(admin && { fixes: fixes.map((f: any) => ({ id: f.id, person: f.person_id, who: f.who, body: f.body })) }),
         entries: rows.filter((e) => e.approved || admin || mine.includes(e.author_hash)).map((e) => ({
@@ -367,6 +367,13 @@ async function handle(req: Request) {
         ...links.map((x: any) => { if (x.day !== '' && !D.okDay(x.day)) throw new Stop('bad_date'); return () => db.from('memory_links').update({ day: x.day }).eq('id', x.id).eq('book_id', book.id).eq('kind', 'partner'); }),
       ];
       for (let i = 0; i < jobs.length; i += 10) for (const r of await Promise.all(jobs.slice(i, i + 10).map((f) => f()))) must(r as any);
+      return { ok: true };
+    }
+    case 'order_save': {   // { ids }: brothers and sisters, oldest first
+      needTree();
+      const ids = Array.isArray(m.ids) ? m.ids : [];
+      if ((!mine.length && !admin) || ids.length < 2 || ids.length > 100 || new Set(ids).size !== ids.length || !ids.every((x: any) => typeof x === 'string' && UUID.test(x))) throw new Stop('bad_request');
+      for (let i = 0; i < ids.length; i += 10) for (const r of await Promise.all(ids.slice(i, i + 10).map((id: string, n: number) => db.from('memory_people').update({ rank: i + n + 1 }).eq('id', id).eq('book_id', book.id)))) must(r as any);
       return { ok: true };
     }
     case 'person_hide': {   // someone asked not to be shown: keep the spot, so the family below stays connected

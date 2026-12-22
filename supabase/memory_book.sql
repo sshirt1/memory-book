@@ -49,3 +49,24 @@ grant all on public.memory_books, public.memory_entries, public.memory_photos to
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('memory-book', 'memory-book', true, 3145728, array['image/jpeg'])
 on conflict (id) do nothing;
+
+-- ---- added later (safe to run again): captions, voice recordings, hearts, approval, alerts
+alter table public.memory_books add column if not exists approve boolean not null default false;   -- true: new and changed memories wait for the owner
+alter table public.memory_books add column if not exists alerts boolean not null default true;     -- phone alerts to the owner
+alter table public.memory_books add column if not exists owner_id uuid;                            -- whose devices in jg_push_subs get the alerts
+alter table public.memory_entries add column if not exists approved boolean not null default true;
+alter table public.memory_entries add column if not exists audio_path text;
+alter table public.memory_entries add column if not exists audio_secs int not null default 0;
+alter table public.memory_photos add column if not exists caption text not null default '' check (char_length(caption) <= 200);
+
+create table if not exists public.memory_hearts (
+  entry_id uuid not null references public.memory_entries (id) on delete cascade,
+  who_hash text not null,                       -- same kind of hash as memory_entries.author_hash
+  primary key (entry_id, who_hash)
+);
+alter table public.memory_hearts enable row level security;
+revoke all on public.memory_hearts from anon, authenticated;
+grant all on public.memory_hearts to service_role;
+
+update storage.buckets set file_size_limit = 6291456, allowed_mime_types = array['image/jpeg', 'audio/mp4', 'audio/webm']
+where id = 'memory-book';

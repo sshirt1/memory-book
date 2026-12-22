@@ -20,4 +20,11 @@ assert.deepStrictEqual([...D.branch(links, 'a')].sort(), ['a', 'b', 'c', 'e']); 
 const file = D.ics('Fam, ily', all, t);
 assert(file.split('\r\n').every((l) => Buffer.byteLength(l) <= 75)); assert(file.includes('SUMMARY:Ann\\; Lee’s birthday')); assert(file.includes('BYMONTHDAY=-1'));
 const uids = file.match(/UID:.*/g); assert.strictEqual(new Set(uids).size, uids.length); assert.strictEqual(uids.length, 5 + 10);
+// alerts
+const P = { birthday: true, anniversary: true, yahrzeit: true, memory: false, when: [0], who: [] }, al = (d, o = {}) => D.alert(people, links, { ...P, ...o }, d), t2 = (d, o) => (al(d, o) || {}).title;
+assert.strictEqual(t2(D.dayNo(2027, 1, 1)), 'Cy’s birthday is today'); assert.strictEqual(al(D.dayNo(2027, 1, 2)), null); assert.strictEqual(t2(D.dayNo(2026, 12, 31), { when: [1] }), 'Cy’s birthday is tomorrow'); assert.strictEqual(t2(D.dayNo(2026, 12, 25), { when: [0, 7] }), 'Cy’s birthday is in a week, on Friday');
+assert.strictEqual(al(D.dayNo(2026, 12, 31)), null); assert.deepStrictEqual(al(D.dayNo(2026, 12, 31), { memory: true }), { title: 'Bob’s birthday is today', body: 'In loving memory' });
+assert.deepStrictEqual(al(D.dayNo(2027, 4, 20)), { title: 'Bob’s yahrzeit begins tonight at sunset', body: '14 Nisan' }); assert.strictEqual(al(D.dayNo(2027, 4, 21)), null); assert.strictEqual(t2(D.dayNo(2027, 4, 13), { when: [7] }), 'Bob’s yahrzeit begins in a week, on Tuesday evening');
+assert.strictEqual(al(D.dayNo(2027, 1, 1), { birthday: false }), null); assert.strictEqual(al(D.dayNo(2027, 1, 1), { who: [{ id: 'a', family: false }] }), null); assert(al(D.dayNo(2027, 1, 1), { who: [{ id: 'a', family: true }] })); assert(al(D.dayNo(2027, 6, 10), { who: [{ id: 'b', family: false }] })); assert.strictEqual(al(D.dayNo(2027, 1, 1), { who: [{ id: 'gone', family: true }] }), null);
+assert.deepStrictEqual(al(D.dayNo(2026, 12, 31), { memory: true, when: [0, 1] }), { title: '2 family dates coming up', body: 'Bob’s birthday is today\nCy’s birthday is tomorrow' });
 console.log('dates: all good,', uids.length, 'events');

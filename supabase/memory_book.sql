@@ -189,3 +189,29 @@ alter table public.memory_people add constraint memory_people_born_check check (
 
 -- phone alerts used another site's accounts, so they were taken out
 alter table public.memory_books drop column if exists alerts, drop column if exists owner_id;
+
+-- ---- accounts for this book only: a name and a password (hashed), what to be alerted about, and which devices.
+-- Alerts are only ever about dates on the calendar, and only go to people who turned them on. 'prefs' is checked by cleanPrefs() in the function.
+create table if not exists public.memory_accounts (
+  id uuid primary key default gen_random_uuid(), book_id uuid not null references public.memory_books (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60), name_key text not null, pass text not null, fam_key text not null,   -- fam_key: the family key it last had; after "Lock everyone out" it needs the new one
+  prefs jsonb not null, created_at timestamptz not null default now(), unique (book_id, name_key));
+create table if not exists public.memory_sessions (hash text primary key, account_id uuid not null references public.memory_accounts (id) on delete cascade, created_at timestamptz not null default now());
+create index if not exists memory_sessions_account on public.memory_sessions (account_id);
+create table if not exists public.memory_devices (endpoint text primary key check (char_length(endpoint) <= 1000), account_id uuid not null references public.memory_accounts (id) on delete cascade, p256dh text not null, auth text not null, created_at timestamptz not null default now());
+create index if not exists memory_devices_account on public.memory_devices (account_id);
+create table if not exists public.memory_alerted (account_id uuid not null references public.memory_accounts (id) on delete cascade, day date not null, primary key (account_id, day));   -- one alert a day at most
+create table if not exists public.memory_push_key (id int primary key check (id = 1), public_key text, private_jwk jsonb, due_secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''));   -- the function makes the key pair the first time
+insert into public.memory_push_key (id) values (1) on conflict do nothing;
+alter table public.memory_accounts enable row level security;
+alter table public.memory_sessions enable row level security;
+alter table public.memory_devices enable row level security;
+alter table public.memory_alerted enable row level security;
+alter table public.memory_push_key enable row level security;
+revoke all on public.memory_accounts, public.memory_sessions, public.memory_devices, public.memory_alerted, public.memory_push_key from anon, authenticated;
+grant all on public.memory_accounts, public.memory_sessions, public.memory_devices, public.memory_alerted, public.memory_push_key to service_role;
+-- every hour: send what is due (each person picks their own hour)
+select cron.schedule('memory-book-alerts', '3 * * * *', $job$
+  select net.http_post(url := 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book', headers := '{"Content-Type": "application/json"}'::jsonb,
+    body := jsonb_build_object('action', 'alerts_due', 'secret', (select due_secret from public.memory_push_key where id = 1)), timeout_milliseconds := 60000);
+$job$);

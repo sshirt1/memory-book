@@ -68,6 +68,21 @@ globalThis.FamilyDates = (() => {
     }
     return out.sort((a, b) => a.n - b.n || a.title.localeCompare(b.title));
   }
+  // The one alert somebody gets today (a day number), or null. p: { birthday, anniversary, yahrzeit, memory, when: [0, 1, 7] days ahead, who: [{ id, family }] }
+  // A yahrzeit counts from the evening it begins, so there is time to light a candle.
+  function alert(people, links, p, today) {
+    const who = p.who.filter((w) => people.some((x) => x.id === w.id)), only = p.who.length ? new Set(who.flatMap((w) => w.family ? [...branch(links, w.id)] : [w.id])) : null, lines = [];
+    const mine = dates(people, links).filter((e) => p[e.kind] && (!only || e.ids.some((id) => only.has(id))));
+    for (const e of between(mine, today, today + 8)) {
+      const eve = e.kind === 'yahrzeit', far = e.n - (eve ? 1 : 0) - today; if (!p.when.includes(far)) continue;
+      const day = new Date((today + far) * DAY).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+      lines.push([far, e.title + (eve ? ' begins ' + ['tonight at sunset', 'tomorrow at sunset'][far] : ' is ' + ['today', 'tomorrow'][far]).replace('undefined', 'in a week, on ' + day + (eve ? ' evening' : '')), eve ? sayHeb(e.heb.month + ' ' + e.heb.day) : e.kind === 'memory' ? 'In loving memory' : '']);
+    }
+    if (!lines.length) return null;
+    lines.sort((a, b) => a[0] - b[0]);
+    if (lines.length === 1) return { title: lines[0][1], body: lines[0][2] || 'Tap to see the calendar.' };
+    return { title: lines.length + ' family dates coming up', body: lines.slice(0, 5).map((l) => l[1]).join('\n') + (lines.length > 5 ? '\nand ' + (lines.length - 5) + ' more' : '') };
+  }
   // The file every calendar app reads (RFC 5545)
   function ics(title, list, today) {
     const esc = (s) => s.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n'), day = (n) => iso(n).replace(/-/g, ''), enc = new TextEncoder(), out = [];
@@ -81,6 +96,6 @@ globalThis.FamilyDates = (() => {
     }
     put('END:VCALENDAR'); return out.join('\r\n') + '\r\n';
   }
-  return { MONTHS, DAYS, HEB, DAY, two, okDay, okHeb, readHeb, toHeb, fromHeb, yahrzeitIn, months, leap, dayNo, iso, sayDay, sayHeb, branch, dates, between, ics };
+  return { MONTHS, DAYS, HEB, DAY, two, okDay, okHeb, readHeb, toHeb, fromHeb, yahrzeitIn, months, leap, dayNo, iso, sayDay, sayHeb, branch, dates, between, alert, ics };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.FamilyDates;

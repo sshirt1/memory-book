@@ -6,14 +6,17 @@
 // tokens = secrets kept on the writer's phone: only their hash is stored, and only they can change what they added
 // fam    = the family key: without it (or the owner's key) the tree is only names and who is related to whom.
 //          It comes from the family link, or from the family password through 'unlock'
+// acct   = the session of someone signed in to an account on this book (as good as the family key)
 // admin  = the owner's key: can change, approve or remove anything, and edit the book's own settings
 //
 // POST JSON { action: 'list' | 'save' | 'delete' | 'photo_delete' | 'caption' | 'audio_delete' | 'heart' | 'approve' |
 //             'tree_add' | 'person_save' | 'person_delete' | 'person_photo_delete' | 'link_delete' | 'person_hide' | 'dates_save' | 'tree_import' | 'unlock' | 'family_password' | 'family_reset' | 'fix' | 'fix_done' | 'tree_merge' |
+//             'account_new' | 'account_in' | 'account_out' | 'account_prefs' | 'account_password' | 'account_delete' | 'account_reset' | 'account_remove' | 'device_add' | 'device_off' | 'device_test' |
 //             'book' | 'cover_delete', k, tokens, admin, ... }
 // GET  ?cal=<the book's calendar key>&of=<person: only their branch>&mem=1 (birthdays and anniversaries of those who passed, too) → the family calendar, for calendar apps
 // POST form  meta = JSON { action: 'photo' | 'audio' | 'cover' | 'person_photo', k, tokens, admin, entry, id }, file = a JPEG or a recording
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { pushHost, pushKeys, send } from './push.ts';
 import '../../../dates.js';
 
 const D = (globalThis as any).FamilyDates;
@@ -64,6 +67,36 @@ const all = async (page: (from: number, to: number) => PromiseLike<{ data: any[]
   }
 };
 
+// What someone wants alerts for, made safe. who: [] is everyone, otherwise people, each with or without their family
+const cleanPrefs = (p: any) => {
+  const zone = (z: unknown) => { try { new Intl.DateTimeFormat('en', { timeZone: String(z) }); return String(z).slice(0, 60); } catch { return 'America/New_York'; } };
+  const days = (Array.isArray(p?.when) ? p.when : [0]).filter((n: unknown) => [0, 1, 7].includes(n as number)), hour = Number(p?.hour);
+  return { birthday: p?.birthday !== false, anniversary: p?.anniversary !== false, yahrzeit: p?.yahrzeit !== false, memory: p?.memory === true, when: [...new Set(days.length ? days : [0])].sort(),
+    hour: Number.isInteger(hour) && hour >= 5 && hour <= 21 ? hour : 9, tz: zone(p?.tz),
+    who: (Array.isArray(p?.who) ? p.who : []).filter((x: any) => typeof x?.id === 'string' && UUID.test(x.id)).slice(0, 100).map((x: any) => ({ id: x.id, family: x.family === true })) };
+};
+// Runs every hour: one alert a day at most, at the hour each person picked, about nothing but dates on the calendar
+async function alertsDue(secret: unknown) {
+  if (typeof secret !== 'string' || secret !== (await pushKeys(db)).due_secret) throw new Stop('not_owner', 403);
+  const accounts = await all((a, b) => db.from('memory_accounts').select('id, book_id, fam_key, prefs, memory_devices!inner(endpoint, p256dh, auth), memory_books!inner(family_key)').order('id').range(a, b));
+  const books = new Map<string, any[]>(); let sent = 0;
+  for (const c of accounts) {
+    if (c.fam_key !== c.memory_books.family_key) continue;
+    const p = cleanPrefs(c.prefs), t = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: p.tz, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, +x.value]));
+    if (t.hour < p.hour || t.hour > p.hour + 3) continue;   // a few hours late is still fine, the next night isn't
+    if (!books.has(c.book_id)) books.set(c.book_id, await Promise.all([
+      all((a, b) => db.from('memory_people').select('id, name, passed, bday, yahrzeit').eq('book_id', c.book_id).order('id').range(a, b)),
+      all((a, b) => db.from('memory_links').select('id, kind, type, a, b, day').eq('book_id', c.book_id).order('id').range(a, b))]));
+    const [people, links] = books.get(c.book_id)!, today = Math.floor(Date.UTC(t.year, t.month - 1, t.day) / D.DAY), say = D.alert(people, links, p, today);
+    if (!say) continue;
+    const day = new Date(today * D.DAY).toISOString().slice(0, 10), r = await db.from('memory_alerted').insert({ account_id: c.id, day });
+    if (r.error) { if (r.error.code === '23505') continue; throw r.error; }   // already sent today
+    const n = await send(db, c.memory_devices, { ...say, tag: 'dates-' + day }); if (n) sent++; else await db.from('memory_alerted').delete().eq('account_id', c.id).eq('day', day);
+  }
+  await db.from('memory_alerted').delete().lt('day', new Date(Date.now() - 40 * D.DAY).toISOString().slice(0, 10));
+  return { sent };
+}
+
 async function handle(req: Request) {
   if (Number(req.headers.get('content-length') || 0) > MAX.audio + 20000) throw new Stop('file_too_big');
   let m: any, file: File | null = null;
@@ -75,6 +108,7 @@ async function handle(req: Request) {
       if (x instanceof File) file = x;
     } else m = await req.json();
   } catch { throw new Stop('bad_request'); }
+  if (m?.action === 'alerts_due') return await alertsDue(m.secret);
   if (!m || typeof m !== 'object' || !KEY.test(m.k || '')) throw new Stop('no_book', 404);
 
   const book: any = must(await db.from('memory_books').select('*').eq('key', m.k).maybeSingle());
@@ -82,7 +116,28 @@ async function handle(req: Request) {
   const admin = typeof m.admin === 'string' && TOKEN.test(m.admin) && (await sha(m.admin)) === book.admin_hash;
   const tokens = (Array.isArray(m.tokens) ? m.tokens : []).filter((t: unknown) => typeof t === 'string' && TOKEN.test(t)).slice(0, 10);
   const mine: string[] = await Promise.all(tokens.map(sha));
-  const fam = admin || (typeof m.fam === 'string' && m.fam.length === 64 && m.fam === book.family_key);
+  const famKey = admin || (typeof m.fam === 'string' && m.fam.length === 64 && m.fam === book.family_key);
+  // Someone signed in to their account on this book. After "Lock everyone out" it works again once they have the new family link
+  let acct: any = null;
+  if (typeof m.acct === 'string' && /^[0-9a-f]{64}$/.test(m.acct)) {
+    const s = must(await db.from('memory_sessions').select('hash, memory_accounts!inner(id, book_id, name, pass, fam_key, prefs)').eq('hash', await sha(m.acct)).eq('memory_accounts.book_id', book.id).maybeSingle()) as any;
+    acct = s?.memory_accounts || null;
+    if (acct && acct.fam_key !== book.family_key) { if (famKey) must(await db.from('memory_accounts').update({ fam_key: book.family_key }).eq('id', acct.id)); else acct = null; }
+  }
+  const fam = famKey || !!acct;
+  const needAcct = () => { if (!acct) throw new Stop('sign_in', 403); };
+  // Written down before a password is checked, so many guesses at once don't slip through. Only wrong guesses stay counted
+  const guess = async (check: () => Promise<boolean>) => {
+    const t = must(await db.from('memory_tries').insert({ book_id: book.id }).select('id').single()) as any;
+    const since = (min: number) => many(db.from('memory_tries').select('id', { count: 'exact', head: true }).eq('book_id', book.id).gte('at', new Date(Date.now() - min * 60000).toISOString()));
+    if (await since(10) > 25 || await since(24 * 60) > 300) throw new Stop('too_many_tries', 429);
+    if (!await check()) throw new Stop('wrong_password', 403);
+    must(await db.from('memory_tries').delete().eq('id', t.id));
+    must(await db.from('memory_tries').delete().lt('at', new Date(Date.now() - 2 * 86400000).toISOString()));
+  };
+  const hashed = async (pass: string) => { const salt = newKey(); return salt + ':' + await slow(pass, salt); };
+  const matches = async (pass: string, saved: string) => { const [salt, hash] = saved.split(':'); return await slow(pass, salt) === hash; };
+  const session = async (id: string) => { const token = newKey(); must(await db.from('memory_sessions').insert({ hash: await sha(token), account_id: id })); return token; };
   const needAdmin = () => { if (!admin) throw new Stop('not_owner', 403); };
   const needOpen = () => { if (!book.open && !admin) throw new Stop('closed', 403); };
   const entry = async (id: unknown) => {
@@ -173,6 +228,8 @@ async function handle(req: Request) {
       return {
         book: { title: book.title, intro: book.intro, open: book.open, approve: book.approve, cover: book.cover_path && url(book.cover_path), treeOpen: book.tree_open, ...(fam && { cal: book.cal_key }), hasPass: !!book.family_pass, ...(admin && { fam: book.family_key }) },
         admin, fam,
+        ...(acct && { me: { name: acct.name, prefs: cleanPrefs(acct.prefs), push: (await pushKeys(db)).public_key, devices: await many(db.from('memory_devices').select('endpoint', { count: 'exact', head: true }).eq('account_id', acct.id)) } }),
+        ...(admin && { accounts: (await all((a, b) => db.from('memory_accounts').select('id, name, memory_devices(count)').eq('book_id', book.id).order('name').order('id').range(a, b))).map((x: any) => ({ id: x.id, name: x.name, devices: x.memory_devices[0]?.count || 0 })) }),
         people: people.map((p) => !fam ? { id: p.id, name: p.name, rank: p.rank, maiden: '', nick: '', sex: '', passed: false, born: '', died: '', bday: '', yahrzeit: '', note: '', photo: null, mine: false } : ({ id: p.id, name: p.name, rank: p.rank, maiden: p.maiden, nick: p.nick, sex: p.sex, passed: p.passed, born: p.born, died: p.died, bday: p.bday, yahrzeit: p.yahrzeit, note: p.note, photo: p.photo_path && url(p.photo_path), mine: mine.includes(p.author_hash) })),
         links: links.map((l) => ({ id: l.id, kind: l.kind, type: l.type, a: l.a, b: l.b, day: fam ? l.day : '', mine: fam && mine.includes(l.author_hash) })),
         ...(admin && { fixes: fixes.map((f: any) => ({ id: f.id, person: f.person_id, who: f.who, body: f.body })) }),
@@ -389,15 +446,58 @@ async function handle(req: Request) {
       const pass = text(m.password, 100);
       if (!book.family_pass) throw new Stop('no_password');
       if (!pass) throw new Stop('wrong_password', 403);
-      // written down before it's checked, so many guesses at once don't slip through
-      const t = must(await db.from('memory_tries').insert({ book_id: book.id }).select('id').single()) as any;
-      const since = (min: number) => many(db.from('memory_tries').select('id', { count: 'exact', head: true }).eq('book_id', book.id).gte('at', new Date(Date.now() - min * 60000).toISOString()));
-      if (await since(10) > 25 || await since(24 * 60) > 300) throw new Stop('too_many_tries', 429);
-      const [salt, hash] = book.family_pass.split(':');
-      if (await slow(pass, salt) !== hash) throw new Stop('wrong_password', 403);
-      must(await db.from('memory_tries').delete().eq('id', t.id));   // only wrong guesses count: a whole family may unlock at once
-      must(await db.from('memory_tries').delete().lt('at', new Date(Date.now() - 2 * 86400000).toISOString()));
+      await guess(() => matches(pass, book.family_pass));
       return { fam: book.family_key };
+    }
+    // ---- accounts: only for this book, only for family
+    case 'account_new': {
+      if (!fam) throw new Stop('tree_locked', 403);
+      const name = text(m.name, 60).replace(/\s+/g, ' '), pass = text(m.password, 100);
+      if (!name) throw new Stop('no_name'); if (pass.length < 6) throw new Stop('short_password');
+      if (await many(db.from('memory_accounts').select('id', { count: 'exact', head: true }).eq('book_id', book.id)) >= 500) throw new Stop('full_accounts');
+      const r = await db.from('memory_accounts').insert({ book_id: book.id, name, name_key: name.normalize('NFKC').toLowerCase(), pass: await hashed(pass), fam_key: book.family_key, prefs: cleanPrefs(m.prefs) }).select('id').single();
+      if (r.error?.code === '23505') throw new Stop('name_taken');
+      return { acct: await session((must(r) as any).id) };
+    }
+    case 'account_in': {
+      const name = text(m.name, 60).replace(/\s+/g, ' ').normalize('NFKC').toLowerCase(), pass = text(m.password, 100);
+      const a = must(await db.from('memory_accounts').select('id, pass, fam_key').eq('book_id', book.id).eq('name_key', name).maybeSingle()) as any;
+      try { await guess(async () => await matches(pass, a ? a.pass : 'x:x') && !!a); } catch (e) { throw e instanceof Stop && e.code === 'wrong_password' ? new Stop('wrong_sign_in', 403) : e; }
+      if (a.fam_key !== book.family_key) { if (!famKey) throw new Stop('new_link', 403); must(await db.from('memory_accounts').update({ fam_key: book.family_key }).eq('id', a.id)); }
+      return { acct: await session(a.id), fam: book.family_key };
+    }
+    case 'account_out': {
+      needAcct(); must(await db.from('memory_sessions').delete().eq('hash', await sha(m.acct)));
+      if (typeof m.endpoint === 'string') must(await db.from('memory_devices').delete().eq('endpoint', m.endpoint).eq('account_id', acct.id));
+      return { ok: true };
+    }
+    case 'account_prefs': { needAcct(); must(await db.from('memory_accounts').update({ prefs: cleanPrefs(m.prefs) }).eq('id', acct.id)); return { ok: true }; }
+    case 'account_password': {   // the other phones are signed out
+      needAcct(); const pass = text(m.password, 100); if (pass.length < 6) throw new Stop('short_password');
+      await guess(() => matches(text(m.old, 100), acct.pass));
+      must(await db.from('memory_accounts').update({ pass: await hashed(pass) }).eq('id', acct.id)); must(await db.from('memory_sessions').delete().eq('account_id', acct.id).neq('hash', await sha(m.acct)));
+      return { ok: true };
+    }
+    case 'account_delete': { needAcct(); must(await db.from('memory_accounts').delete().eq('id', acct.id)); return { ok: true }; }
+    case 'device_add': {
+      needAcct(); const s = m.sub, b64 = (v: unknown, n: number) => typeof v === 'string' && v.length === n && /^[A-Za-z0-9_-]+$/.test(v);
+      if (typeof s?.endpoint !== 'string' || s.endpoint.length > 1000 || !pushHost(s.endpoint) || !b64(s.p256dh, 87) || !b64(s.auth, 22)) throw new Stop('bad_request');
+      const have = must(await db.from('memory_devices').select('endpoint').eq('account_id', acct.id).order('created_at', { ascending: false }).limit(50)) as any[];
+      if (have.length >= 10 && !have.some((d) => d.endpoint === s.endpoint)) must(await db.from('memory_devices').delete().in('endpoint', have.slice(9).map((d) => d.endpoint)));
+      must(await db.from('memory_devices').upsert({ endpoint: s.endpoint, account_id: acct.id, p256dh: s.p256dh, auth: s.auth }));
+      return { ok: true };
+    }
+    case 'device_off': { needAcct(); must(await db.from('memory_devices').delete().eq('endpoint', String(m.endpoint)).eq('account_id', acct.id)); return { ok: true }; }
+    case 'device_test': {   // only to the person asking
+      needAcct(); const mine2 = must(await db.from('memory_devices').select('endpoint, p256dh, auth').eq('account_id', acct.id)) as any[];
+      return { sent: await send(db, mine2, { title: 'Alerts are on', body: 'You’ll hear about the family dates you picked.', tag: 'dates-test' }) };
+    }
+    case 'account_reset': case 'account_remove': {   // the owner: a new password for someone who forgot theirs, or take an account away
+      needAdmin(); if (typeof m.id !== 'string' || !UUID.test(m.id)) throw new Stop('bad_request');
+      if (m.action === 'account_remove') { must(await db.from('memory_accounts').delete().eq('id', m.id).eq('book_id', book.id)); return { ok: true }; }
+      const code = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('');
+      const r = must(await db.from('memory_accounts').update({ pass: await hashed(code) }).eq('id', m.id).eq('book_id', book.id).select('id')) as any[]; if (!r.length) throw new Stop('bad_request');
+      must(await db.from('memory_sessions').delete().eq('account_id', m.id)); return { code };
     }
     case 'family_password': {   // an empty one means only the family link opens the tree
       needAdmin();

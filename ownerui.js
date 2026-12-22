@@ -22,7 +22,7 @@ async function savePass(password) { $('faErr').textContent = ''; try { await cal
 $('fam').querySelector('form').onsubmit = (ev) => { ev.preventDefault(); const p = $('faPass').value.trim(); if (!p) { $('faErr').textContent = 'Please type a password.'; return; } savePass(p); };
 $('faOff').onclick = () => savePass('');
 $('faNew').onclick = async () => {
-  if (!await ask('Lock everyone out?', 'The family link you sent and every phone that was unlocked stop working, and calendars people added stop updating. You’ll get a new link to send. The password stays the same unless you change it too.', 'Lock everyone out')) return;
+  if (!await ask('Lock everyone out?', 'The family link you sent, every phone that was unlocked and every family account stop working, and calendars people added stop updating. Accounts work again for anyone you give the new link. You’ll get a new link to send. The password stays the same unless you change it too.', 'Lock everyone out')) return;
   try { await call({ action: 'family_reset' }); await load(true); toast('Done. Copy the new family link to send it.'); } catch (e) { $('faErr').textContent = e.message; }
 };
 

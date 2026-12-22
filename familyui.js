@@ -160,7 +160,7 @@ function drawCal() {
     const m = say(e.n, { month: 'long', year: 'numeric' }); if (m !== month) { month = m; out.push(el('h3', 'month', m)); }
     const b = el('button', 'date ' + e.kind), tile = el('span', 'tile'), txt = el('span'), far = e.n - t; b.type = 'button';
     tile.put(el('b', '', say(e.n, { day: 'numeric' })), el('small', '', say(e.n, { weekday: 'short' }))); txt.put(el('strong', '', e.title), el('small', '', [far === 0 ? 'Today' : far === 1 ? 'Tomorrow' : far < 31 ? 'In ' + far + ' days' : '', e.note].filter(Boolean).join('. ')));
-    const ic = el('span', 'mark'); ic.innerHTML = ICON[e.kind]; if (far === 0) b.classList.add('now'); b.put(tile, txt, ic); b.onclick = () => { $('cal').close(); showPerson(e.ids[0]); }; out.push(b);
+    const ic = el('span', 'mark'); ic.innerHTML = ICON[e.kind]; if (far === 0) b.classList.add('now'); b.put(tile, txt, ic); b.onclick = () => { $('cal').close(); openTree(); showPerson(e.ids[0]); }; out.push(b);
   }
   if (!list.length) out.push(el('p', 'empty', all.length ? 'Nothing to show with these choices.' : calOf ? 'No dates in this family yet.' : canTree() ? 'No dates yet. Add the first birthday, anniversary or yahrzeit.' : 'No dates yet.'));
   $('cList').refill(...out);

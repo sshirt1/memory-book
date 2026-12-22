@@ -40,7 +40,7 @@ article .who small { display:block; font-weight:400; font-size:16px; color:var(-
 article.mine { border-color:var(--deep); }
 .photos { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:0 0 16px; }
 .photos.one { grid-template-columns:1fr; }
-.photos button { padding:0; border:0; min-height:0; background:var(--bg); border-radius:6px; overflow:hidden; }
+.photos button { width:100%; display:block; padding:0; border:0; min-height:0; background:var(--bg); border-radius:6px; overflow:hidden; }
 .photos img { display:block; width:100%; height:100%; aspect-ratio:1; object-fit:cover; }
 .photos.one img { aspect-ratio:auto; max-height:520px; object-fit:contain; }
 dialog { border:0; padding:0; background:var(--page); color:inherit; width:min(640px,100%); max-width:100%; border-radius:14px; }
@@ -52,17 +52,39 @@ label span { font-weight:400; color:var(--soft); }
 input[type=text], textarea { width:100%; font:18px/1.5 system-ui,-apple-system,sans-serif; color:inherit; background:#fff; border:2px solid var(--line); border-radius:8px; padding:12px; }
 textarea { min-height:190px; resize:vertical; }
 .check { display:flex; gap:12px; align-items:center; min-height:48px; } .check input { width:26px; height:26px; }
-.picks { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:0 0 12px; }
+.picks { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:0 0 12px; }
 .picks:empty { display:none; }
 .picks div { position:relative; } .picks img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:6px; display:block; }
 .picks button { position:absolute; top:4px; right:4px; min-height:44px; width:44px; padding:0; border-radius:50%; border:0; background:rgba(20,40,43,.85); color:#fff; font-size:22px; }
 .err { color:var(--bad); font-weight:600; } .err:empty { display:none; }
+figure { margin:0; } figcaption { font-size:16px; line-height:1.4; color:var(--soft); padding:6px 2px 4px; overflow-wrap:anywhere; }
+.audio { margin:0 0 16px; } .audio span { display:block; font-size:16px; color:var(--soft); margin-bottom:6px; } audio { width:100%; display:block; }
+.wait { display:inline-block; background:#fff6e0; border:1px solid var(--sun); border-radius:6px; padding:4px 10px; font-size:16px; margin:0 0 14px; }
+.heart { padding:12px 16px; } .heart svg { width:22px; height:22px; vertical-align:-5px; margin-right:8px; fill:none; stroke:currentColor; stroke-width:2; }
+.heart[aria-pressed=true] { background:#fbeeec; border-color:var(--bad); color:var(--bad); } .heart[aria-pressed=true] svg { fill:currentColor; }
+.find { display:flex; flex-wrap:wrap; gap:10px; margin-top:28px; }
+.find input { flex:1 1 220px; } .find select { flex:0 1 auto; }
+input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; color:inherit; background:#fff; border:2px solid var(--line); border-radius:8px; padding:10px 12px; min-height:52px; min-width:0; }
+.picks .cap { display:block; grid-column:auto; }
+.picks input { width:100%; margin-top:6px; font-size:16px; padding:8px 10px; min-height:44px; }
+#recNow { display:flex; align-items:center; gap:12px; font-weight:600; } #recNow::before { content:""; width:14px; height:14px; border-radius:50%; background:var(--bad); }
+#show { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#102225; color:#fff; overflow:hidden; }
+#slide { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2.5vh; padding:5vh 6vw; text-align:center; }
+#slide img { flex:0 1 auto; min-height:0; max-width:100%; object-fit:contain; border-radius:6px; }
+#slide p { margin:0; font:clamp(24px,3.6vmin + 6px,58px)/1.4 var(--serif); max-width:28em; white-space:pre-line; overflow-wrap:anywhere; }
+#slide h2 { font-size:clamp(44px,9vmin,110px); margin:0; }
+#slide .by { font:600 clamp(18px,2.6vmin,34px)/1.3 system-ui,-apple-system,sans-serif; color:var(--sun); }
+#slide .cap { font-size:clamp(20px,2.8vmin,38px); }
+#showBar { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:center; flex-wrap:wrap; gap:10px; padding:16px 12px calc(16px + env(safe-area-inset-bottom)); transition:opacity .4s; background:linear-gradient(transparent,rgba(0,0,0,.6)); }
+#show.idle { cursor:none; } #show.idle #showBar { opacity:0; pointer-events:none; }
+#view figcaption { position:absolute; left:0; right:0; bottom:0; color:#fff; background:rgba(0,0,0,.6); text-align:center; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); font-size:18px; } #view figcaption:empty { display:none; }
+.printOnly { display:none; }
 #view { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border-radius:0; background:#102225; }
 #view img { width:100%; height:100%; object-fit:contain; display:block; }
 #view button { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; }
 #owner { background:var(--page); border:2px dashed var(--deep); border-radius:10px; padding:18px; margin-top:28px; }
 #owner p { margin:0; }
-#toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:14px 20px; border-radius:10px; width:max-content; max-width:90vw; z-index:9; }
+#toast { position:fixed; inset:auto auto 28px 50%; margin:0; border:0; transform:translateX(-50%); background:var(--ink); color:#fff; padding:14px 20px; border-radius:10px; width:max-content; max-width:90vw; z-index:9; }
 #status { text-align:center; padding:60px 0; font-size:20px; }
 #sign { display:none; }
 @media (prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth; } }
@@ -72,7 +94,7 @@ textarea { min-height:190px; resize:vertical; }
   .noprint, dialog, #toast { display:none !important; }
   article { border:0; border-top:1px solid #aaa; border-radius:0; padding:16pt 0; margin:0; }
   article .body { font-size:13pt; orphans:3; widows:3; }
-  article .who { break-inside:avoid; } .photos button { break-inside:avoid; }
+  article .who { break-inside:avoid; } .photos figure { break-inside:avoid; } .printOnly { display:block; } .audio audio, .audio span:not(.printOnly) { display:none; }
   .photos img, .photos.one img { aspect-ratio:auto; max-height:85mm; object-fit:contain; }
   body.sign main { display:none; }
   body.sign #sign { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; height:240mm; }
@@ -92,6 +114,7 @@ textarea { min-height:190px; resize:vertical; }
     </header>
     <div class="noprint">
       <button class="main big" id="add">Add a memory</button>
+      <button class="big" id="play" style="margin-top:12px">Play as a slideshow</button>
       <p class="note" id="closed" hidden>This book is closed to new memories, but you can still read it.</p>
       <div class="note" id="saveLink" hidden>
         To change your memory later, use this phone. To be safe, also keep your private link: it works on any phone. Don't share it, because anyone who has it can change what you wrote.
@@ -105,8 +128,13 @@ textarea { min-height:190px; resize:vertical; }
           <button id="printSign">Print QR code sign</button>
           <button id="printBook">Print the book</button>
           <button id="copyGuest">Copy guest link</button>
+          <button id="backup">Download a full backup</button>
         </div>
       </section>
+    </div>
+    <div class="find noprint" id="find" hidden>
+      <input type="search" id="q" placeholder="Search names and words" aria-label="Search the memories">
+      <select id="sort" aria-label="Order"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">By name</option><option value="hearts">Most hearts</option></select>
     </div>
     <p id="count"></p>
     <div id="list"></div>
@@ -123,6 +151,13 @@ textarea { min-height:190px; resize:vertical; }
   <input type="text" id="rel" maxlength="80" placeholder="Cousin, neighbor, friend from work…">
   <label for="body">Your memory</label>
   <textarea id="body" maxlength="10000"></textarea>
+  <div id="voice">
+    <label>Or tell it out loud <span>(optional, up to 3 minutes)</span></label>
+    <audio id="recPlay" controls hidden style="margin-bottom:10px"></audio>
+    <p id="recNow" hidden aria-live="off"></p>
+    <div class="row" style="margin-top:0"><button type="button" id="rec">Record my voice</button><button type="button" class="bad" id="recDel" hidden>Remove recording</button></div>
+    <p class="err" id="recErr" role="alert"></p>
+  </div>
   <label id="phL">Photos <span>(optional, up to 6)</span></label>
   <div class="picks" id="picks"></div>
   <input type="file" id="files" accept="image/*" multiple hidden>
@@ -136,6 +171,9 @@ textarea { min-height:190px; resize:vertical; }
   <label for="bTitle">Title</label><input type="text" id="bTitle" maxlength="80">
   <label for="bIntro">Words under the title</label><textarea id="bIntro" maxlength="600" style="min-height:120px"></textarea>
   <label class="check"><input type="checkbox" id="bOpen"> People can add and change memories</label>
+  <label class="check"><input type="checkbox" id="bApprove"> I approve memories before others see them</label>
+  <label class="check"><input type="checkbox" id="bAlerts"> Alert my phone when someone adds one</label>
+  <button type="button" id="alertTest">Send me a test alert</button>
   <label>Main photo</label>
   <input type="file" id="coverFile" accept="image/*" hidden>
   <div class="row" style="margin-top:0"><button type="button" id="coverPick">Choose a photo</button><button type="button" class="bad" id="coverDel">Remove photo</button></div>
@@ -145,8 +183,9 @@ textarea { min-height:190px; resize:vertical; }
 
 <dialog id="ask" aria-labelledby="askT"><div class="in"><h2 id="askT"></h2><p id="askB"></p>
   <div class="row"><button class="bad" id="askY"></button><button id="askN">Go back</button></div></div></dialog>
-<dialog id="view" aria-label="Photo"><img alt=""><button>Close</button></dialog>
-<div id="toast" role="status" hidden></div>
+<dialog id="view" aria-label="Photo"><img alt=""><figcaption></figcaption><button>Close</button></dialog>
+<dialog id="show" aria-label="Slideshow"><div id="slide"></div><div id="showBar"><button id="sPrev">Back</button><button id="sPause">Pause</button><button id="sNext">Next</button><button id="sClose">Close</button></div></dialog>
+<div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
 <script>
@@ -166,6 +205,7 @@ const WHY = {
   not_yours: 'Only the person who wrote this can change it.', gone: 'This memory was removed.', no_name: 'Please fill in the name.',
   full: 'The book is full. Please tell the person who made it.', busy: 'Lots of people are writing right now. Please try again in a minute.',
   too_long: 'That\'s too long to save. Please shorten it a little.', too_many_photos: 'A memory can have up to 6 photos.',
+  file_too_big: 'That file is too big.', full_audio: 'The book has no room for more recordings.', not_a_recording: 'That recording didn\'t work. Please record it again.',
   photo_too_big: 'That photo is too big.', not_a_photo: 'That file isn\'t a photo we can open.',
 };
 
@@ -189,7 +229,7 @@ function readLink() {
 async function call(meta, file) {
   const m = JSON.stringify({ k, tokens, admin: admin || undefined, ...meta });
   let body = m; const headers = { apikey: KEY };
-  if (file) { body = new FormData(); body.append('meta', m); body.append('file', file, 'photo.jpg'); } else headers['Content-Type'] = 'application/json';
+  if (file) { body = new FormData(); body.append('meta', m); body.append('file', file, 'file'); } else headers['Content-Type'] = 'application/json';
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), file ? 90000 : 25000);
   try {
     const r = await fetch(API, { method: 'POST', headers, body, signal: stop.signal });
@@ -203,7 +243,9 @@ async function call(meta, file) {
 }
 
 let toastT;
-function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 4500); }
+function toast(s) { $('toast').textContent = s; $('toast').hidden = false;
+  try { $('toast').hidePopover(); $('toast').showPopover(); } catch { /* older browsers: shown the plain way */ }   // on top of open dialogs
+  clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 4500); }
 
 async function load(quiet) {
   if (!k) { $('status').textContent = 'Please open this page by scanning the QR code.'; return; }
@@ -224,36 +266,89 @@ function render() {
   $('add').hidden = !can; $('closed').hidden = book.open;
   $('saveLink').hidden = !book.open || !entries.some((e) => e.mine);
   $('owner').hidden = !data.admin;
-  $('count').textContent = entries.length ? (entries.length === 1 ? '1 memory' : entries.length + ' memories') : (can ? 'No memories yet. Yours can be the first.' : 'No memories yet.');
-  $('list').replaceChildren(...entries.map((e) => {
+  $('play').hidden = !entries.some((e) => !e.waiting);
+  $('find').hidden = entries.length < 4;
+  drawList();
+}
+
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2.5 12 2.5 8.3 2.5 5.4 4.8 3.2 7.5 3.2c1.8 0 3.5 1 4.5 2.6 1-1.6 2.7-2.6 4.5-2.6 2.7 0 5 2.2 5 5.1 0 3.7-2.5 7.2-9.5 12.7z"/></svg>';
+const mmss = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
+const when = (e) => new Date(e.at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function shown() {
+  let l = [...data.entries];   // newest first already
+  if (!$('find').hidden) {
+    const q = plain($('q').value.trim()), by = $('sort').value;
+    if (q) l = l.filter((e) => plain([e.name, e.relation, e.body, ...e.photos.map((p) => p.caption)].join(' ')).includes(q));
+    if (by === 'old') l.reverse();
+    if (by === 'name') l.sort((a, b) => a.name.localeCompare(b.name));
+    if (by === 'hearts') l.sort((a, b) => b.hearts - a.hearts);
+  }
+  return l;
+}
+function drawList() {
+  const { book, entries } = data, can = book.open || data.admin, list = shown();
+  const n = (x) => x === 1 ? '1 memory' : x + ' memories';
+  $('count').textContent = !entries.length ? (can ? 'No memories yet. Yours can be the first.' : 'No memories yet.')
+    : list.length === entries.length ? n(entries.length) : list.length ? list.length + ' of ' + n(entries.length) : 'Nothing matches that search.';
+  $('list').replaceChildren(...list.map((e) => {
     const a = el('article', e.mine ? 'mine' : '');
+    if (e.waiting) a.append(el('p', 'wait', data.admin ? 'Waiting for your approval' : 'Only you can see this until it\'s approved'));
     if (e.photos.length) {
       const p = el('div', 'photos' + (e.photos.length === 1 ? ' one' : ''));
       e.photos.forEach((x, i) => {
-        const b = el('button'), im = el('img'); b.type = 'button'; b.setAttribute('aria-label', 'Open photo ' + (i + 1) + ' from ' + e.name);
-        im.loading = 'lazy'; im.alt = 'Photo from ' + e.name; im.src = x.url; b.append(im);
-        b.onclick = () => { $('view').querySelector('img').src = x.url; $('view').showModal(); }; p.append(b);
+        const f = el('figure'), b = el('button'), im = el('img'); b.type = 'button'; b.setAttribute('aria-label', 'Open photo ' + (i + 1) + ' from ' + e.name);
+        im.loading = 'lazy'; im.alt = x.caption || 'Photo from ' + e.name; im.src = x.url; b.append(im); f.append(b);
+        if (x.caption) f.append(el('figcaption', '', x.caption));
+        b.onclick = () => { $('view').querySelector('img').src = x.url; $('view').querySelector('figcaption').textContent = x.caption; $('view').showModal(); }; p.append(f);
       });
       a.append(p);
     }
     if (e.body) a.append(el('p', 'body', e.body));
+    if (e.audio) {
+      const d = el('div', 'audio'), au = el('audio'), t = el('span', '', 'Voice recording' + (e.audio.secs ? ', ' + mmss(e.audio.secs) : ''));
+      au.controls = true; au.preload = 'none'; au.src = e.audio.url;
+      au.onplay = () => document.querySelectorAll('audio').forEach((o) => { if (o !== au) o.pause(); });
+      au.onerror = () => { t.textContent = 'This phone can\'t play this recording. Try a computer or a newer phone.'; };
+      d.append(t, au, el('span', 'printOnly', 'There is also a voice recording in the online book.')); a.append(d);
+    }
     const w = el('p', 'who', e.name);
-    w.append(el('small', '', [e.relation, new Date(e.at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })].filter(Boolean).join(' · ')));
+    w.append(el('small', '', [e.relation, when(e)].filter(Boolean).join(' · ')));
     a.append(w);
+    const r = el('div', 'row noprint');
+    if (!e.waiting) {
+      const h = el('button', 'heart'), draw = () => { h.innerHTML = HEART; h.append(String(e.hearts || 'Love this')); h.setAttribute('aria-pressed', e.hearted); h.setAttribute('aria-label', 'Love this memory from ' + e.name + ', ' + e.hearts + (e.hearts === 1 ? ' heart' : ' hearts')); };
+      draw();
+      h.onclick = async () => {
+        if (h.dataset.busy) return; h.dataset.busy = 1;
+        const was = [e.hearted, e.hearts]; e.hearted = !e.hearted; e.hearts += e.hearted ? 1 : -1; draw();
+        try { needToken(); e.hearts = (await call({ action: 'heart', id: e.id, on: e.hearted })).hearts; } catch (x) { [e.hearted, e.hearts] = was; toast(x.message); }
+        delete h.dataset.busy; draw();
+      };
+      r.append(h);
+    } else if (data.admin) {
+      const ok = el('button', 'main', 'Approve');
+      ok.onclick = async () => { ok.disabled = true; try { await call({ action: 'approve', id: e.id }); toast('Approved. Everyone can see it now.'); } catch (x) { toast(x.message); } load(true); };
+      r.append(ok);
+    }
     if (can && (e.mine || data.admin)) {
-      const r = el('div', 'row noprint'), ed = el('button', '', 'Edit'), de = el('button', 'bad', 'Delete');
+      const ed = el('button', '', 'Edit'), de = el('button', 'bad', 'Delete');
       ed.onclick = () => openEdit(e);
       de.onclick = async () => {
-        if (!await ask('Delete this memory?', 'The words and photos from ' + e.name + ' will be gone for good.', 'Delete it')) return;
+        if (!await ask('Delete this memory?', 'Everything in this memory from ' + e.name + ' will be gone for good.', 'Delete it')) return;
         de.disabled = true;
         try { await call({ action: 'delete', id: e.id }); toast('Deleted.'); } catch (x) { toast(x.message); }
         load(true);
       };
-      r.append(ed, de); a.append(r);
+      r.append(ed, de);
     }
+    if (r.children.length) a.append(r);
     return a;
   }));
 }
+$('q').oninput = $('sort').onchange = () => drawList();
+// This phone's own secret: it's what lets only this person change what they add
+function needToken() { if (!tokens.length) tokens = [uuid().replace(/-/g, '')]; return store.set(k + '.mine', tokens); }
 
 function ask(title, body, yes) {
   $('askT').textContent = title; $('askB').textContent = body; $('askY').textContent = yes;
@@ -281,20 +376,22 @@ async function shrink(file, max = 1600) {
 // ---- writing and editing
 let ed = null;   // { id, isNew, photos: [{ id, url, blob? }], gone: [ids], start }
 const formNow = () => JSON.stringify([$('name').value, $('rel').value, $('body').value]);
-const changed = () => formNow() !== ed.start || ed.gone.length || ed.photos.some((p) => p.blob);
+const changed = () => formNow() !== ed.start || ed.gone.length || ed.photos.some((p) => p.blob || p.caption !== p.was) || ed.voice || ed.voiceGone;
 function openEdit(e) {
   const d = !e && store.get(k + '.draft') || {};
-  ed = { id: e ? e.id : uuid(), isNew: !e, photos: e ? e.photos.map((p) => ({ ...p })) : [], gone: [] };
+  ed = { id: e ? e.id : uuid(), isNew: !e, photos: e ? e.photos.map((p) => ({ ...p, was: p.caption })) : [], gone: [], had: e ? e.audio : null, voice: null, voiceGone: false };
   $('editH').textContent = e ? 'Edit this memory' : 'Add a memory';
   $('name').value = e ? e.name : d.name || store.get(k + '.name') || ''; $('rel').value = e ? e.relation : d.rel || ''; $('body').value = e ? e.body : d.body || '';
   ed.start = formNow();
-  $('editErr').textContent = ''; drawPicks(); $('edit').showModal(); $('edit').scrollTop = 0;
+  $('editErr').textContent = $('recErr').textContent = ''; drawPicks(); drawVoice(); $('edit').showModal(); $('edit').scrollTop = 0;
 }
 function drawPicks() {
   $('picks').replaceChildren(...ed.photos.map((p) => {
     const d = el('div'), im = el('img'), x = el('button', '', '×'); im.src = p.url; im.alt = 'Chosen photo'; x.type = 'button'; x.setAttribute('aria-label', 'Remove photo');
     x.onclick = () => { if (busy) return; ed.photos = ed.photos.filter((q) => q !== p); if (p.blob) URL.revokeObjectURL(p.url); else ed.gone.push(p.id); drawPicks(); };
-    d.append(im, x); return d;
+    const c = el('input'); c.type = 'text'; c.maxLength = 200; c.placeholder = 'Who, where, when?'; c.setAttribute('aria-label', 'Caption for this photo'); c.value = p.caption || '';
+    c.oninput = () => { p.caption = c.value; }; c.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+    d.append(im, x, c); return d;
   }));
   $('pick').hidden = ed.photos.length >= 6;
 }
@@ -305,7 +402,7 @@ $('files').onchange = async () => {
   const room = 6 - ed.photos.length; let bad = 0;
   $('pick').disabled = $('save').disabled = true; $('pick').textContent = 'Getting photos ready…';
   for (const f of fs.slice(0, room)) {
-    try { const b = await shrink(f); ed.photos.push({ id: uuid(), blob: b, url: URL.createObjectURL(b) }); drawPicks(); } catch { bad++; }
+    try { const b = await shrink(f); ed.photos.push({ id: uuid(), blob: b, caption: '', was: '', url: URL.createObjectURL(b) }); drawPicks(); } catch { bad++; }
   }
   $('pick').disabled = $('save').disabled = false; $('pick').textContent = 'Add photos';
   $('editErr').textContent = bad ? 'Couldn\'t open ' + (bad === 1 ? 'one photo' : bad + ' photos') + '. Try a screenshot of it instead.' : fs.length > room ? 'A memory can have up to 6 photos, so only the first ones were added.' : '';
@@ -314,9 +411,10 @@ const saveDraft = () => { if (ed && ed.isNew) store.set(k + '.draft', { name: $(
 for (const id of ['name', 'rel', 'body']) $(id).addEventListener('input', saveDraft);
 async function closeEdit() {
   if (busy) return;
-  if (changed() && !await ask('Leave without saving?', ed.isNew ? 'Your words will be here when you come back. Photos you picked will need to be picked again.' : 'Your changes won\'t be saved.', 'Leave')) return;
+  if (changed() && !await ask('Leave without saving?', ed.isNew ? 'Your words will be here when you come back. Photos and recordings will need to be added again.' : 'Your changes won\'t be saved.', 'Leave')) return;
   $('edit').close();
 }
+$('edit').addEventListener('close', () => { stopRec(true); $('recPlay').pause(); });
 $('cancel').onclick = closeEdit;
 $('edit').addEventListener('cancel', (e) => { if (e.target !== $('edit')) return; e.preventDefault(); closeEdit(); });
 $('edit').querySelector('form').onsubmit = async (ev) => {
@@ -324,30 +422,125 @@ $('edit').querySelector('form').onsubmit = async (ev) => {
   if (busy || $('save').disabled) return;
   const name = $('name').value.trim(), body = $('body').value.trim(), err = (s) => { $('editErr').textContent = s; };
   if (!name) { err('Please add your name.'); $('name').focus(); return; }
-  if (!body && !ed.photos.length) { err('Please write a memory or add a photo.'); $('body').focus(); return; }
+  if (!body && !ed.photos.length && !ed.voice && (!ed.had || ed.voiceGone)) { err('Please write or record a memory, or add a photo.'); $('body').focus(); return; }
   busy = true; err(''); $('save').disabled = $('cancel').disabled = $('pick').disabled = true; $('save').textContent = 'Saving…';
   const wasNew = ed.isNew; let saved = false, kept = true;
   try {
-    // This phone's own secret: it's what lets only this person change what they add
-    if (!tokens.length) { tokens = [uuid().replace(/-/g, '')]; }
-    kept = store.set(k + '.mine', tokens);
+    kept = needToken();
     await call({ action: 'save', id: ed.id, isNew: ed.isNew, name, relation: $('rel').value, body });
     saved = true; ed.isNew = false; ed.start = formNow(); store.set(k + '.draft', null); store.set(k + '.name', wasNew ? name : store.get(k + '.name'));
     for (const id of [...ed.gone]) { await call({ action: 'photo_delete', entry: ed.id, id }); ed.gone = ed.gone.filter((x) => x !== id); }
+    for (const p of ed.photos) if (!p.blob && p.caption !== p.was) { await call({ action: 'caption', entry: ed.id, id: p.id, caption: p.caption }); p.was = p.caption; }
+    if (ed.voice) { $('save').textContent = 'Sending your recording…'; await call({ action: 'audio', entry: ed.id, secs: ed.voice.secs }, ed.voice.blob); ed.had = { url: ed.voice.url, secs: ed.voice.secs }; ed.voice = null; ed.voiceGone = false; }
+    else if (ed.voiceGone) { await call({ action: 'audio_delete', entry: ed.id }); ed.had = null; ed.voiceGone = false; }
     const todo = ed.photos.filter((p) => p.blob);
     for (const [i, p] of todo.entries()) {
       $('save').textContent = 'Sending photo ' + (i + 1) + ' of ' + todo.length + '…';
-      await call({ action: 'photo', entry: ed.id, id: p.id }, p.blob); p.blob = null;
+      const said = p.caption; await call({ action: 'photo', entry: ed.id, id: p.id, caption: said }, p.blob); p.blob = null; p.was = said;
     }
-    $('edit').close(); toast(wasNew ? 'Thank you. Your memory is in the book.' : 'Saved.');
+    $('edit').close(); toast(data.book.approve && !data.admin ? 'Thank you. It will show up once it\'s approved.' : wasNew ? 'Thank you. Your memory is in the book.' : 'Saved.');
     await load(true);
     if (!kept) ask('Save your private link', 'This browser won\'t remember you. Use "Save my private link" now if you may want to change your memory later.', 'OK');
   } catch (e) {
-    err(saved ? 'Your words are saved, but the photos didn\'t all go through. ' + e.message + ' Tap Save to send the rest.' : e.message);
+    err(saved ? 'Your words are saved, but the photos or recording didn\'t all go through. ' + e.message + ' Tap Save to send the rest.' : e.message);
     if (saved) load(true);
   }
   busy = false; $('save').disabled = $('cancel').disabled = $('pick').disabled = false; $('save').textContent = 'Save';
 };
+
+// ---- voice recordings
+let rec = null;   // { r, stream, tick }
+const REC_MAX = 180;
+const canRecord = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+function drawVoice() {
+  const now = ed.voice || (ed.voiceGone ? null : ed.had);
+  $('voice').hidden = !canRecord && !now;
+  $('recPlay').hidden = !now || !!rec; if (now) { if ($('recPlay').src !== now.url) $('recPlay').src = now.url; } else $('recPlay').removeAttribute('src');
+  $('recDel').hidden = !now || !!rec; $('recNow').hidden = !rec; $('rec').hidden = !canRecord;
+  $('rec').className = rec ? 'main' : ''; $('rec').textContent = rec ? 'Stop recording' : now ? 'Record it again' : 'Record my voice';
+  $('save').disabled = !!rec;
+}
+function stopRec(drop) {
+  if (!rec) return;
+  const x = rec; if (drop) { x.drop = true; rec = null; }
+  clearInterval(x.tick); if (x.r.state !== 'inactive') x.r.stop(); x.stream.getTracks().forEach((t) => t.stop());
+}
+$('rec').onclick = async () => {
+  if (busy) return;
+  if (rec) { stopRec(); return; }
+  $('recErr').textContent = ''; $('rec').disabled = true; $('recPlay').pause();
+  const mine = ed; let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) {
+    $('recErr').textContent = e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page in your phone\'s settings, or type your memory instead.' : 'Couldn\'t use the microphone.';
+  }
+  $('rec').disabled = false;
+  if (!stream) return;
+  if (ed !== mine || !$('edit').open) { stream.getTracks().forEach((t) => t.stop()); return; }
+  try {
+    // mp4 with AAC plays on every phone, so use it wherever the browser can make it
+    const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+    const r = new MediaRecorder(stream, { ...(type && { mimeType: type }), audioBitsPerSecond: 64000 }), bits = [], t0 = Date.now();
+    const x = rec = { r, stream };
+    r.ondataavailable = (e) => { if (e.data.size) bits.push(e.data); };
+    r.onstop = () => {
+      clearInterval(x.tick); stream.getTracks().forEach((t) => t.stop());
+      if (x.drop) return;
+      rec = null; const blob = new Blob(bits, { type: r.mimeType }), secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+      if (blob.size) ed.voice = { blob, secs, url: URL.createObjectURL(blob) }; else $('recErr').textContent = 'Nothing was recorded. Please try again.';
+      drawVoice();
+    };
+    r.start(1000);
+    const show = () => { const s = (Date.now() - t0) / 1000; $('recNow').textContent = 'Recording ' + mmss(s) + ' of ' + mmss(REC_MAX); if (s >= REC_MAX) stopRec(); };
+    show(); x.tick = setInterval(show, 500);
+  } catch { rec = null; stream.getTracks().forEach((t) => t.stop()); $('recErr').textContent = 'Couldn\'t record on this phone.'; }
+  drawVoice();
+};
+$('recDel').onclick = () => { if (busy) return; ed.voice = null; ed.voiceGone = !!ed.had; $('recPlay').pause(); drawVoice(); };
+
+// ---- slideshow, for a TV at a gathering
+let slides = [], at = 0, paused = false, slideT, idleT, lock = null;
+function makeSlides() {
+  const out = [{ title: data.book.title, cover: data.book.cover }];
+  for (const e of [...data.entries].reverse()) {
+    if (e.waiting) continue;
+    for (const p of e.photos) out.push({ img: p.url, text: p.caption, by: e.name });
+    // long stories are split at the ends of sentences, so they stay big enough to read across a room
+    let part = '';
+    const push = () => { if (part.trim()) out.push({ text: part.trim(), by: e.name }); part = ''; };
+    for (const bit of e.body.match(/[^.!?\n]+[.!?\n]*["”’')]*\s*|[.!?\n]+/g) || []) {
+      if (part && (part + bit).length > 260) push();
+      let b = bit; while (b.length > 260) { const cut = b.lastIndexOf(' ', 260); const c = cut > 100 ? cut : 260; part = b.slice(0, c); push(); b = b.slice(c); }
+      part += b;
+    }
+    push();
+  }
+  return out;
+}
+function drawSlide() {
+  clearTimeout(slideT);
+  if (!$('show').open) return;
+  if (at >= slides.length || at < 0) { if (at >= slides.length) { load(true).then(() => { slides = makeSlides(); }); at = 0; } else at = slides.length - 1; }
+  const s = slides[at], box = $('slide'); box.replaceChildren();
+  const src = s.img || s.cover;
+  if (src) { const im = el('img'); im.alt = s.text || ''; im.src = src; box.append(im); }
+  if (s.title) box.append(el('h2', '', s.title));
+  if (s.text) box.append(el('p', s.img ? 'cap' : '', s.text));
+  if (s.by) box.append(el('div', 'by', s.by));
+  const next = slides[(at + 1) % slides.length]; if (next.img) new Image().src = next.img;
+  if (!paused) slideT = setTimeout(() => { at++; drawSlide(); }, Math.max(7000, 4000 + (s.text || '').length * 65));
+}
+const stir = () => { $('show').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => $('show').classList.add('idle'), 3500); };
+async function stayOn() { try { lock = await navigator.wakeLock.request('screen'); } catch { lock = null; } }
+$('play').onclick = () => {
+  slides = makeSlides(); at = 0; paused = false; $('sPause').textContent = 'Pause'; $('show').showModal(); stir(); drawSlide(); stayOn();
+  if ($('show').requestFullscreen) $('show').requestFullscreen().catch(() => {});
+};
+const step = (n) => { at += n; stir(); drawSlide(); };
+$('sNext').onclick = () => step(1); $('sPrev').onclick = () => step(-1); $('sClose').onclick = () => $('show').close();
+$('sPause').onclick = () => { paused = !paused; $('sPause').textContent = paused ? 'Play' : 'Pause'; stir(); drawSlide(); };
+$('show').addEventListener('close', () => { clearTimeout(slideT); clearTimeout(idleT); if (lock) lock.release().catch(() => {}); lock = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+for (const t of ['pointermove', 'pointerdown', 'keydown']) $('show').addEventListener(t, stir);
+$('show').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('sPause').click(); } });
 
 async function share(url, title, copied) {
   if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -359,12 +552,13 @@ $('keep').onclick = () => share(link('&me=' + tokens.join('.')), 'My private lin
 $('copyGuest').onclick = () => share(link(), data.book.title, 'Guest link copied.');
 $('editBook').onclick = () => {
   $('bTitle').value = data.book.title; $('bIntro').value = data.book.intro; $('bOpen').checked = data.book.open;
+  $('bApprove').checked = data.book.approve; $('bAlerts').checked = data.book.alerts;
   $('coverDel').hidden = !data.book.cover; $('bookErr').textContent = ''; $('bookDlg').showModal();
 };
 $('bCancel').onclick = () => $('bookDlg').close();
 $('bookDlg').querySelector('form').onsubmit = async (ev) => {
   ev.preventDefault(); $('bSave').disabled = true; $('bookErr').textContent = '';
-  try { await call({ action: 'book', title: $('bTitle').value, intro: $('bIntro').value, open: $('bOpen').checked }); $('bookDlg').close(); toast('Saved.'); await load(true); } catch (e) { $('bookErr').textContent = e.message; }
+  try { await call({ action: 'book', title: $('bTitle').value, intro: $('bIntro').value, open: $('bOpen').checked, approve: $('bApprove').checked, alerts: $('bAlerts').checked }); $('bookDlg').close(); toast('Saved.'); await load(true); } catch (e) { $('bookErr').textContent = e.message; }
   $('bSave').disabled = false;
 };
 $('coverPick').onclick = () => $('coverFile').click();
@@ -379,6 +573,62 @@ $('coverDel').onclick = async () => {
   if (!await ask('Remove the main photo?', 'It will be taken off the top of the book.', 'Remove it')) return;
   try { await call({ action: 'cover_delete' }); await load(true); $('coverDel').hidden = true; toast('Removed.'); } catch (e) { $('bookErr').textContent = e.message; }
 };
+$('alertTest').onclick = async () => {
+  $('alertTest').disabled = true; $('bookErr').textContent = '';
+  try { const { sent } = await call({ action: 'alert_test' }); if (sent) toast('Sent to ' + (sent === 1 ? '1 device.' : sent + ' devices.')); else $('bookErr').textContent = 'No device got it. Turn notifications on in James Games first, on the phone you want alerts on.'; } catch (e) { $('bookErr').textContent = e.message; }
+  $('alertTest').disabled = false;
+};
+
+// ---- full backup: one .zip with a page that opens without internet, plus every photo and recording
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? n >>> 1 ^ 0xedb88320 : n >>> 1; return n >>> 0; });
+const crc32 = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; };
+function makeZip(files) {   // [{ name, bytes }], stored as they are (photos and sound are already compressed)
+  const out = [], dir = [], d = new Date(); let pos = 0, dirSize = 0;
+  const time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, day = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), h = new DataView(new ArrayBuffer(26));
+    [[0, 20], [2, 0x800], [4, 0], [6, time], [8, day]].forEach(([o, v]) => h.setUint16(o, v, true));
+    h.setUint32(10, crc32(f.bytes), true); h.setUint32(14, f.bytes.length, true); h.setUint32(18, f.bytes.length, true); h.setUint16(22, name.length, true);
+    const c = new DataView(new ArrayBuffer(16)); c.setUint32(12, pos, true);
+    out.push(new Uint8Array([80, 75, 3, 4]), h.buffer, name, f.bytes); pos += 30 + name.length + f.bytes.length;
+    dir.push(new Uint8Array([80, 75, 1, 2, 20, 0]), h.buffer, c.buffer.slice(2), name); dirSize += 46 + name.length;
+  }
+  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, dirSize, true); e.setUint32(16, pos, true);
+  return new Blob([...out, ...dir, e.buffer], { type: 'application/zip' });
+}
+$('backup').onclick = async () => {
+  const b = $('backup'); b.disabled = true; b.textContent = 'Getting everything…';
+  try {
+    data = await call({ action: 'list' }); render();
+    const { book, entries } = data, jobs = [], doc = document.implementation.createHTMLDocument(book.title), files = [];
+    const add = (folder, url, who, ext) => { const n = folder + '/' + String(jobs.length + 1).padStart(4, '0') + '-' + (plain(who).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'guest') + '.' + ext; jobs.push({ n, url }); return n; };
+    const st = doc.createElement('style'), cs = doc.createElement('meta'); cs.setAttribute('charset', 'utf-8'); doc.head.prepend(cs);
+    st.textContent = 'body{font:18px/1.6 Georgia,serif;max-width:720px;margin:40px auto;padding:0 16px;color:#21363a}h1{text-align:center;font-size:44px}article{border-top:1px solid #aaa;padding:24px 0}img{max-width:100%;max-height:700px;display:block}.t{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#566a6d}audio{width:100%}'; doc.head.append(st);
+    const put = (p, tag, txt, cls) => { const x = doc.createElement(tag); if (txt) x.textContent = txt; if (cls) x.className = cls; p.append(x); return x; };
+    if (book.cover) put(doc.body, 'img').setAttribute('src', add('photos', book.cover, 'main-photo', 'jpg'));
+    put(doc.body, 'h1', book.title); if (book.intro) put(doc.body, 'p', book.intro, 't');
+    for (const e of [...entries].reverse()) {
+      const a = put(doc.body, 'article');
+      for (const p of e.photos) { put(a, 'img').setAttribute('src', add('photos', p.url, e.name, 'jpg')); if (p.caption) put(a, 'small', p.caption); }
+      if (e.body) put(a, 'p', e.body, 't');
+      if (e.audio) { const x = put(a, 'audio'); x.setAttribute('controls', ''); x.setAttribute('src', add('recordings', e.audio.url, e.name, e.audio.url.split('.').pop())); }
+      const w = put(a, 'p'); put(w, 'strong', e.name); put(w, 'br'); put(w, 'small', [e.relation, when(e), e.hearts ? e.hearts + (e.hearts === 1 ? ' heart' : ' hearts') : '', e.waiting ? 'not approved yet' : ''].filter(Boolean).join(' · '));
+    }
+    files.push({ name: 'Open this - memories.html', bytes: new TextEncoder().encode('<!DOCTYPE html>\n' + doc.documentElement.outerHTML) });
+    let next = 0, done = 0, lost = 0;
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (next < jobs.length) {
+        const j = jobs[next++]; let bytes = null;
+        for (let i = 0; i < 3 && !bytes; i++) try { const r = await fetch(j.url); if (r.ok) bytes = new Uint8Array(await r.arrayBuffer()); } catch { await new Promise((r) => setTimeout(r, 1500)); }
+        if (bytes) files.push({ name: j.n, bytes }); else lost++;
+        b.textContent = 'Got ' + ++done + ' of ' + jobs.length + ' files…';
+      }
+    }));
+    if (lost && !await ask('Some files are missing', lost + ' of ' + jobs.length + ' photos or recordings didn\'t download. You can save the rest, or go back and try again with better internet.', 'Save the rest')) return;
+    const a = el('a'), u = URL.createObjectURL(makeZip(files)); a.href = u; a.download = 'memory-book-' + new Date().toLocaleDateString('en-CA') + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast('The backup is in your downloads.');
+  } catch (e) { toast(e.code ? e.message : 'The backup didn\'t work. Please try again on a computer.'); } finally { b.disabled = false; b.textContent = 'Download a full backup'; }
+};
 $('printSign').onclick = () => {
   const q = qrcode(0, 'Q'); q.addData(link()); q.make();
   $('sign').querySelector('h1').textContent = data.book.title; $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
@@ -387,13 +637,14 @@ $('printSign').onclick = () => {
 window.addEventListener('afterprint', () => document.body.classList.remove('sign'));
 $('printBook').onclick = async () => {
   const b = $('printBook'); b.disabled = true; b.textContent = 'Getting photos ready…';
+  if ($('q').value) { $('q').value = ''; drawList(); }
   const ims = [...document.querySelectorAll('#list img')]; ims.forEach((i) => { i.loading = 'eager'; });
   await Promise.race([Promise.all(ims.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 60000))]);
   b.disabled = false; b.textContent = 'Print the book'; window.print();
 };
 
 $('view').onclick = () => $('view').close();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && data && !document.querySelector('dialog[open]')) load(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && data && !document.querySelector('dialog[open]') && ![...document.querySelectorAll('audio')].some((a) => !a.paused)) load(true); if (!document.hidden && $('show').open && (!lock || lock.released)) stayOn(); });
 window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();

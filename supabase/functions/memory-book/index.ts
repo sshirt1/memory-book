@@ -305,7 +305,7 @@ async function handle(req: Request) {
       if (!mine.length || people.length > MAX.atOnce || links.length > MAX.atOnce * 4 || !(people.length + links.length)) throw new Stop('bad_request');
       const rows = people.map((p: any) => {
         if (typeof p?.id !== 'string' || !UUID.test(p.id)) throw new Stop('bad_request');
-        return { id: p.id, book_id: book.id, author_hash: mine[0], ...facts(p) };
+        return { id: p.id, book_id: book.id, author_hash: mine[0], bday: '', yahrzeit: '', ...facts(p) };
       });
       const wires = links.map((l: any) => {
         if (![l?.id, l?.a, l?.b].every((x) => typeof x === 'string' && UUID.test(x)) || l.a === l.b || !TYPES[l.kind]?.includes(l.type)) throw new Stop('bad_request');

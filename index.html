@@ -91,6 +91,7 @@ input[type=search], select { font:18px/1.4 system-ui,-apple-system,sans-serif; c
 #stage { position:absolute; left:0; top:0; transform-origin:0 0; } #stage svg { display:block; overflow:visible; }
 #stage [data-id] { cursor:pointer; outline:none; transition:opacity .35s; } #stage [data-id]:focus-visible circle { stroke:var(--ink); stroke-width:4; }
 #stage .pop { transform-box:fill-box; transform-origin:50% 30%; transition:transform .3s cubic-bezier(.3,1.6,.5,1); } #stage .pick .pop { transform:scale(1.14); }
+#stage .plus { cursor:pointer; outline:none; transition:opacity .35s; } #stage .plus:focus-visible rect { stroke:var(--sun); stroke-width:4; } #stage .plus.later:not(.pick), #stage.lit .plus:not(.pick), .touring #stage .plus { opacity:0; pointer-events:none; }
 #stage path, #stage .heart { transition:opacity .35s, stroke-width .3s; }
 #stage.lit [data-id]:not(.on) { opacity:.22; } #stage.lit [data-line]:not(.on), #stage.lit .heart:not(.on) { opacity:.13; }
 #stage path.way { stroke:var(--sun); stroke-opacity:1; stroke-width:7; }
@@ -273,7 +274,7 @@ h3 { font-size:17px; margin:20px 0 8px; }
 <div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="./qrcode.js"></script>
-<script src="./tree.js?v=2"></script>
+<script src="./tree.js?v=3"></script>
 <script>
 'use strict';
 const API = 'https://nktcagxllusndvldkdxn.supabase.co/functions/v1/memory-book';
@@ -743,6 +744,6 @@ window.addEventListener('hashchange', () => { readLink(); load(); });
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 readLink(); load();
 </script>
-<script src="./treeui.js?v=2"></script>
+<script src="./treeui.js?v=3"></script>
 </body>
 </html>

@@ -39,9 +39,11 @@ const memories = (id) => data.entries.filter((e) => e.person === id && !e.waitin
 function drawTree() {
   L = F.layout(T); first = data.people.length ? data.people[0].id : null;
   const me = meId(), can = canTree(), box = $('stage'), before = seen;
-  box.innerHTML = L.pos.size ? F.svg(T, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true }) : '';
+  const line = new Set(first ? [first, ...T.mates.get(first).map((m) => m.id)].flatMap((x) => [...T.anc(x).keys()]) : []);   // the first couple and everyone above them
+  box.innerHTML = L.pos.size ? F.svg(T, L, { labels: labelsNow, me, start: first, photo: (p) => p.photo, badge: (id) => memories(id).length, clip: 's', live: true, plus: (id) => !can || T.par.get(id).length ? '' : line.has(id) ? 'always' : 'later' }) : '';
   seen = new Map(L.pos);
   const calm = still();
+  for (const g of box.querySelectorAll('[data-plus]')) { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', 'Add parents of ' + per(g.dataset.plus).name); }
   for (const g of box.querySelectorAll('[data-id]')) {
     const id = g.dataset.id, p = per(id), was = before.get(id), now = L.pos.get(id);
     g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', p.name + (known(id) ? ', ' + known(id) : ''));
@@ -90,9 +92,9 @@ function frame(ids, id) {   // everyone on the way in one view, if they still ca
   if (c.length > 1 && z >= 0.5) go((a + b) / 2, (t + u) / 2, z); else centerOn(id, Math.min(1.25, Math.max(cam.z, 0.9), (v.h - 8) / F.H));
 }
 function fitTree(slow = true) {
-  const v = view(), all = Math.min(v.w / size().w, v.h / size().h);
-  if (slow) return go(size().w / 2, size().h / 2, Math.min(1.5, all));
-  const z = Math.min(1.5, Math.max(all, 0.45)), p = all >= 0.45 ? { x: size().w / 2, y: size().h / 2 } : mid(meId() || first) || mid([...L.pos.keys()][0]);   // names have to be readable at the start
+  const v = view(), all = Math.min(v.w / (size().w + 50), v.h / (size().h + 50)), up = size().h / 2 - 18;   // room for the + Parents buttons on top
+  if (slow) return go(size().w / 2, up, Math.min(1.5, all));
+  const z = Math.min(1.5, Math.max(all, 0.45)), p = all >= 0.45 ? { x: size().w / 2, y: up } : mid(meId() || first) || mid([...L.pos.keys()][0]);   // names have to be readable at the start
   go(p.x, p.y, z * 0.8, 0); go(p.x, p.y, z, 1100);
 }
 const zoomBy = (f, px, py) => {   // px, py: the spot on the screen that stays put
@@ -100,12 +102,12 @@ const zoomBy = (f, px, py) => {   // px, py: the spot on the screen that stays p
   return { x: cam.x + x / cam.z - x / z, y: cam.y + y / cam.z - y / z, z };
 };
 $('zIn').onclick = () => { const c = zoomBy(1.4); go(c.x, c.y, c.z, 250); }; $('zOut').onclick = () => { const c = zoomBy(1 / 1.4); go(c.x, c.y, c.z, 250); }; $('zAll').onclick = () => fitTree();
-const pts = new Map(); let hold = null;
+const pts = new Map(); let hold = null, tap = null;
 const pic = $('treePic'), where = (e) => { const r = pic.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 pic.addEventListener('pointerdown', (e) => {
   if (e.button || e.target.closest('#zoom')) return;
   cancelAnimationFrame(fly); pts.set(e.pointerId, where(e));
-  if (pts.size === 1) hold = { id: (e.target.closest('[data-id]') || { dataset: {} }).dataset.id, far: 0, vx: 0, vy: 0, t: e.timeStamp }; else if (hold) hold.far = 99;
+  if (pts.size === 1) hold = { id: (e.target.closest('[data-id]') || { dataset: {} }).dataset.id, plus: (e.target.closest('[data-plus]') || { dataset: {} }).dataset.plus, far: 0, vx: 0, vy: 0, t: e.timeStamp }; else if (hold) hold.far = 99;
   try { pic.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
 });
 pic.addEventListener('pointermove', (e) => {
@@ -123,14 +125,17 @@ pic.addEventListener('pointermove', (e) => {
 const lift = (e) => {
   if (!pts.delete(e.pointerId) || pts.size || !hold) return;
   const h = hold; hold = null; pic.classList.remove('drag');
-  if (h.far <= 7) { if (e.type !== 'pointerup') return; stopTour(); if (h.id) showPerson(h.id); else closePerson(); return; }
+  if (h.far <= 7) { if (e.type === 'pointerup') tap = h; return; }
   const fast = e.timeStamp - h.t < 60 && Math.hypot(h.vx, h.vy) > 0.25 && !still() ? 190 / cam.z : 0, lim = size();   // keeps gliding, but never off the tree
   const x = Math.min(lim.w, Math.max(0, cam.x - h.vx * fast)), y = Math.min(lim.h, Math.max(0, cam.y - h.vy * fast));
   if (x !== cam.x || y !== cam.y) go(x, y, cam.z, 550, true);
 };
+// acts on the click, not when the finger lifts: otherwise the same tap also lands on whatever just opened under it
+pic.addEventListener('click', () => { const h = tap; tap = null; if (!h) return; stopTour(); if (h.plus) openAdd('parent', h.plus); else if (h.id) showPerson(h.id); else closePerson(); });
 pic.addEventListener('pointerup', lift); pic.addEventListener('pointercancel', lift);
 pic.addEventListener('wheel', (e) => { e.preventDefault(); cancelAnimationFrame(fly); const p = where(e); Object.assign(cam, zoomBy(Math.exp(-Math.max(-80, Math.min(80, e.deltaMode ? e.deltaY * 20 : e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0025)), p.x, p.y)); show(); }, { passive: false });
-pic.addEventListener('keydown', (e) => { const g = e.target.closest('[data-id]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showPerson(g.dataset.id); } });
+pic.addEventListener('keydown', (e) => { const g = e.target.closest('[data-id]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showPerson(g.dataset.id); }
+  const u = e.target.closest('[data-plus]'); if (u && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openAdd('parent', u.dataset.plus); } });
 pic.addEventListener('focusin', (e) => { pic.scrollLeft = pic.scrollTop = 0; const g = e.target.closest('[data-id]'); if (g && g.matches(':focus-visible')) centerOn(g.dataset.id); });
 new ResizeObserver(() => { if (!$('tree').hidden && L) show(); }).observe(pic);
 
@@ -141,6 +146,7 @@ function light(id) {
   if (id && !way.length) for (const x of [...T.par.get(id), ...T.kids.get(id), ...T.mates.get(id), ...F.siblings(T, id).map((s) => ({ id: s }))]) close.add(x.id);
   st.classList.toggle('lit', !!id && !!L.pos.get(id));
   for (const g of st.querySelectorAll('[data-id]')) { g.classList.toggle('on', close.has(g.dataset.id)); g.classList.toggle('pick', g.dataset.id === id); }
+  for (const g of st.querySelectorAll('[data-plus]')) g.classList.toggle('pick', g.dataset.plus === id);
   const next = new Set(way.slice(1).map((x, i) => way[i] + x)), step = (a, b) => next.has(a + b) || next.has(b + a);
   L.lines.forEach((l, i) => {
     const p = st.querySelector(`[data-line="${i}"]`), h = st.querySelector(`[data-heart="${i}"]`);
@@ -163,7 +169,7 @@ let tour = null;
 function tourStops() {
   const out = [], put = new Set(), add = (id) => { if (!put.has(id) && L.pos.has(id)) { put.add(id); out.push(id); } };
   const walk = (id) => { if (put.has(id)) return; add(id); const ms = T.mates.get(id).map((m) => m.id); ms.forEach(add); for (const x of [id, ...ms]) for (const c of T.kids.get(x)) walk(c.id); };
-  if (first) walk(first); [...L.pos.keys()].forEach(walk); return out;
+  if (first) [...T.anc(first)].sort((a, b) => b[1] - a[1]).forEach(([id]) => walk(id)); [...L.pos.keys()].forEach(walk); return out;
 }
 function startTour() { closePerson(); tour = { ids: tourStops(), at: 0, paused: false, t: 0 }; $('tour').hidden = false; $('tHint').hidden = true; $('tuPause').textContent = 'Pause'; $('tree').classList.add('touring'); tourStop(); }
 function stopTour() { if (!tour) return; clearTimeout(tour.t); tour = null; $('tour').hidden = true; $('tree').classList.remove('touring'); light(null); }
@@ -171,7 +177,7 @@ function tourStop() {
   clearTimeout(tour.t); const id = tour.ids[tour.at];
   if (!id || !T.by.has(id)) { stopTour(); fitTree(); toast('That\'s everyone so far.'); return; }
   const p = per(id), said = memories(id).find((e) => e.body), text = said ? said.body : '', quote = text.length > 180 ? text.slice(0, 177).replace(/\s+\S*$/, '') + '…' : text;
-  $('tuName').textContent = p.name; $('tuSub').textContent = [known(id) === 'you' ? 'This is you' : known(id), p.nick && '“' + p.nick + '”', F.years(p)].filter(Boolean).join(' · ') || (id === first ? 'Where this tree begins' : hint(id));
+  $('tuName').textContent = p.name; $('tuSub').textContent = [known(id) === 'you' ? 'This is you' : known(id), p.nick && '“' + p.nick + '”', F.years(p)].filter(Boolean).join(' · ') || hint(id);
   $('tuSay').textContent = quote && '“' + quote + '”'; $('tuSay').hidden = !quote; $('tuN').textContent = (tour.at + 1) + ' of ' + tour.ids.length;
   light(id); const c = mid(id), z = Math.min(1.35, innerWidth / 330); go(c.x, c.y + Math.min(150, $('tour').offsetHeight * 0.45) / z, z, 900);
   if (!tour.paused) tour.t = setTimeout(() => { if (tour) { tour.at++; tourStop(); } }, 3800 + quote.length * 55);
@@ -225,7 +231,7 @@ function showPerson(id) {
   const btn = (t, f, c) => { const b = el('button', c || '', t); b.type = 'button'; b.onclick = f; return b; };
   if (can) {
     box.append(el('h3', '', 'Add their…'));
-    row(btn('Child', () => openAdd('child', id)), btn('Husband, wife or partner', () => openAdd('partner', id)), btn('Parent', () => openAdd('parent', id)), btn('Brother or sister', () => openAdd('sibling', id)));
+    row(btn('Child', () => openAdd('child', id)), btn('Husband, wife or partner', () => openAdd('partner', id)), btn(T.par.get(id).length ? 'Parent' : 'Parents', () => openAdd('parent', id)), btn('Brother or sister', () => openAdd('sibling', id)));
   }
   box.append(el('h3', '', 'More'));
   row(meId() !== id && btn('This is me', () => { store.set(k + '.me', id); $('person').close(); window.onTree(); toast('Now everyone shows how they\'re related to you.'); }),
@@ -299,7 +305,7 @@ let how = null;
 function openAdd(rel, id) {
   addTo = { rel, id, edit: null, pid: uuid(), qid: uuid() }; resetForm(null); how = {};
   const x = id && per(id), first = x && x.name;
-  $('nH').textContent = { child: `Add ${first}’s child`, partner: `Add ${first}’s husband, wife or partner`, parent: `Add ${first}’s parent`, sibling: `Add ${first}’s brother or sister`, loose: 'Add someone' }[rel];
+  $('nH').textContent = { child: `Add ${first}’s child`, partner: `Add ${first}’s husband, wife or partner`, parent: `Add ${first}’s ${id && !T.par.get(id).length ? 'parents' : 'parent'}`, sibling: `Add ${first}’s brother or sister`, loose: 'Add someone' }[rel];
   $('nNoteBox').hidden = rel !== 'loose';
   if (rel === 'child') {
     const ms = T.mates.get(id), others = new Set(ms.map((m) => m.id)); for (const c of F.own(T.kids.get(id))) for (const p of F.own(T.par.get(c.id))) if (p.id !== id) others.add(p.id);
@@ -310,6 +316,9 @@ function openAdd(rel, id) {
     const ps = F.own(T.par.get(id));
     how.type = select('They are ' + first + '’s…', [['birth', 'Parent'], ['adopted', 'Adoptive parent'], ['step', 'Step-parent']]); if (ps.length > 1) how.type.value = 'step';
     if (ps.length) how.with = select('Married to, or partner of', [...ps.map((p) => [p.id, per(p.id).name]), ['', 'Nobody listed here']]); if (ps.length > 1) how.with.value = '';
+    // the same new parent usually belongs to the brothers and sisters too
+    if (ps.length === 1) how.kids = F.own(T.kids.get(ps[0].id)).filter((c) => c.id !== id && F.own(T.par.get(c.id)).length === 1).map((c) => [c.id, tick('Also a parent of ' + per(c.id).name, true)]);
+    if (!T.par.get(id).length) { how.second = el('input'); how.second.type = 'text'; how.second.maxLength = 60; how.second.autocomplete = 'off'; field('Their other parent’s name (optional)', how.second); how.wed = tick('These two were married or partners', true); }
   }
   if (rel === 'partner') {
     how.type = select('They are…', [['married', 'Married'], ['partner', 'Partners'], ['former', 'Not together anymore']]);
@@ -352,7 +361,10 @@ $('nDlg').querySelector('form').onsubmit = async (ev) => {
   const { rel, id, edit } = addTo, P = picked || addTo.pid, people = picked ? [] : [{ id: P, ...f }], links = [], wire = (kind, type, a, b) => { if (a !== b) links.push({ id: uuid(), kind, type, a, b }); };
   if (rel === 'loose' && picked) { $('nDlg').close(); showPerson(picked); return; }
   if (rel === 'child') { const t = how.type.value; wire('parent', t, id, P); if (how.other && how.other.value && t !== 'step') wire('parent', t, how.other.value, P); else if (t === 'step' && how.other && how.other.value) wire('parent', 'birth', how.other.value, P); }
-  if (rel === 'parent') { wire('parent', how.type.value, P, id); if (how.with && how.with.value) wire('partner', 'married', P, how.with.value); }
+  if (rel === 'parent') { wire('parent', how.type.value, P, id); if (how.with && how.with.value) wire('partner', 'married', P, how.with.value);
+    if (how.type.value !== 'step') for (const [c, t] of how.kids || []) if (t.checked) wire('parent', how.type.value, P, c);
+    const n = how.second ? how.second.value.trim() : ''; if (n) { people.push({ id: addTo.qid, name: n }); wire('parent', how.type.value, addTo.qid, id); if (how.wed.checked) wire('partner', 'married', P, addTo.qid); }
+  }
   if (rel === 'partner') { wire('partner', how.type.value, id, P); for (const [c, t] of how.kids) if (t.checked) wire('parent', 'birth', P, c); }
   if (rel === 'sibling') {
     if (how.shared) { const s = how.shared.filter(([, t]) => t.checked); if (!s.length) { err('Pick at least one parent they share.'); return; } for (const [p] of s) wire('parent', 'birth', p, P); }

@@ -257,14 +257,18 @@ const FamilyTree = (() => {
   // ---- colors: gold for the couple the tree began with, and one color for each branch that grows from them
   const GOLD = '#d8962a', COLORS = ['#178083', '#d9574c', '#7657c0', '#458a42', '#2f6fc2', '#c4457f', '#c26a1c', '#5d6b1f', '#8a4fa8', '#0f7a5a'];
   function colors(T, start) {
-    const out = new Map(); let n = 0;
+    const out = new Map(), side = new Map(); let n = 0;
     const spread = (id) => {
       const q = [id];
       while (q.length) {
         const x = q.shift(), c = out.get(x);
         for (const m of T.mates.get(x)) if (!out.has(m.id)) { out.set(m.id, c); q.push(m.id); }
         for (const k of T.kids.get(x)) if (!out.has(k.id)) { out.set(k.id, c === GOLD ? COLORS[n++ % COLORS.length] : c); q.push(k.id); }
-        if (!q.length) for (const y of [...out.keys()]) for (const p of T.par.get(y)) if (!out.has(p.id)) { out.set(p.id, out.get(y)); q.push(p.id); }
+        if (!q.length) for (const y of [...out.keys()]) for (const p of T.par.get(y)) if (!out.has(p.id)) {
+          // above the first couple, his side and her side get a color each
+          if (out.get(y) === GOLD && !side.has(y)) side.set(y, COLORS[n++ % COLORS.length]);
+          out.set(p.id, side.get(y) || out.get(y)); q.push(p.id);
+        }
       }
     };
     for (const id of [start, ...T.by.keys()]) if (T.by.has(id) && !out.has(id)) { out.set(id, id === start ? GOLD : COLORS[n++ % COLORS.length]); spread(id); }
@@ -313,6 +317,10 @@ const FamilyTree = (() => {
       if (who) for (const t of wrap(who === 'you' ? 'You' : who, 22, y > 150 ? 1 : 2)) { s += `<text x="75" y="${y}" font-size="14" font-weight="600" fill="${color === GOLD ? '#93610f' : color}">${esc(t)}</text>`; y += 16; }
       s += '</g></g></g>';
     });
+    if (o.plus) for (const id of ids) {   // "+ Parents" above everyone whose parents aren't on the tree
+      const kind = o.plus(id), at = L.pos.get(id); if (!kind) continue;
+      s += `<g class="plus ${kind}" data-plus="${esc(id)}" transform="translate(${n1(at.x + W / 2)} ${n1(at.y - 34)})"><path d="M0 19V36" stroke="#7d9694" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/><rect x="-54" y="-19" width="108" height="38" rx="19" fill="#fff" stroke="#1d5257" stroke-width="2" stroke-dasharray="6 5"/><text y="6" font-size="16" font-weight="700" fill="#1d5257">+ Parents</text></g>`;
+    }
     return s + '</g></svg>';
   }
 

@@ -125,3 +125,50 @@ alter table public.memory_links enable row level security;
 alter table public.memory_fixes enable row level security;
 revoke all on public.memory_people, public.memory_links, public.memory_fixes from anon, authenticated;
 grant all on public.memory_people, public.memory_links, public.memory_fixes to service_role;
+
+-- birthdays and anniversaries as MM-DD (never a year), a yahrzeit as '<Hebrew month> <day>', see dates.js
+alter table public.memory_people add column if not exists bday text not null default '' check (bday ~ '^([0-9]{2}-[0-9]{2})?$');
+alter table public.memory_people add column if not exists yahrzeit text not null default '' check (char_length(yahrzeit) <= 20);
+alter table public.memory_links add column if not exists day text not null default '' check (day ~ '^([0-9]{2}-[0-9]{2})?$');
+-- opens only the calendar feed, so the book's own key isn't handed to calendar apps
+alter table public.memory_books add column if not exists cal_key text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+create unique index if not exists memory_books_cal_key on public.memory_books (cal_key);
+
+-- what a person or a connection was before each change or removal, so a mistake can be put back
+create table if not exists public.memory_undo (id bigserial primary key, at timestamptz not null default now(), what text not null, did text not null, was jsonb not null);
+-- a copy of everything, every night
+create table if not exists public.memory_snapshots (id bigserial primary key, at timestamptz not null default now(), data jsonb not null);
+alter table public.memory_undo enable row level security;
+alter table public.memory_snapshots enable row level security;
+revoke all on public.memory_undo, public.memory_snapshots from anon, authenticated;
+grant all on public.memory_undo, public.memory_snapshots to service_role;
+create or replace function public.memory_keep_old() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' or to_jsonb(old) is distinct from to_jsonb(new) then
+    insert into memory_undo (what, did, was) values (tg_table_name, tg_op, to_jsonb(old));
+  end if;
+  return null;
+end $$;
+drop trigger if exists memory_people_undo on public.memory_people;
+create trigger memory_people_undo after update or delete on public.memory_people for each row execute function public.memory_keep_old();
+drop trigger if exists memory_links_undo on public.memory_links;
+create trigger memory_links_undo after update or delete on public.memory_links for each row execute function public.memory_keep_old();
+create or replace function public.memory_snapshot() returns bigint
+language plpgsql security definer set search_path = public as $$
+declare n bigint;
+begin
+  insert into memory_snapshots (data) values (jsonb_build_object(
+    'books', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_books t),
+    'entries', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_entries t),
+    'photos', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_photos t),
+    'hearts', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_hearts t),
+    'people', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_people t),
+    'links', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_links t),
+    'fixes', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from memory_fixes t))) returning id into n;
+  delete from memory_snapshots where at < now() - interval '30 days';
+  delete from memory_undo where at < now() - interval '30 days';
+  return n;
+end $$;
+revoke all on function public.memory_snapshot(), public.memory_keep_old() from public, anon, authenticated;
+select cron.schedule('memory-book-nightly', '17 9 * * *', 'select public.memory_snapshot()');
